@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { CalendarDays } from 'lucide-react-native';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { TransactionWithDetails } from '../types/finance';
 import { formatCompactIDR, formatIDR, roundCurrency } from '../utils/currency';
 import {
@@ -35,6 +36,8 @@ export function CalendarTransactionsView({
   onSelectDate,
   onPressTransaction,
 }: CalendarTransactionsViewProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const todayStr = toDateStr(new Date());
   const cells = useMemo(() => getCalendarGridDays(monthStr), [monthStr]);
 
@@ -75,7 +78,7 @@ export function CalendarTransactionsView({
               <Text
                 style={[
                   styles.weekdayText,
-                  idx === 0 && { color: colors.semantic.expense },
+                  idx === 0 && { color: theme.semantic.expense },
                 ]}
               >
                 {label}
@@ -121,7 +124,7 @@ export function CalendarTransactionsView({
                       {
                         color: isSelected
                           ? '#BCE3CE'
-                          : colors.semantic.income,
+                          : theme.semantic.income,
                       },
                     ]}
                     numberOfLines={1}
@@ -137,7 +140,7 @@ export function CalendarTransactionsView({
                       {
                         color: isSelected
                           ? '#F5C4BE'
-                          : colors.semantic.expense,
+                          : theme.semantic.expense,
                       },
                     ]}
                     numberOfLines={1}
@@ -209,7 +212,7 @@ export function CalendarTransactionsView({
         <View style={styles.emptyDayCard}>
           <CalendarDays
             size={22}
-            color={colors.text.secondary}
+            color={theme.text.secondary}
             strokeWidth={layout.iconStrokeWidth}
           />
           <Text style={styles.emptyDayText}>
@@ -221,146 +224,147 @@ export function CalendarTransactionsView({
   );
 }
 
-const styles = StyleSheet.create({
-  listContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: 96,
-  },
-  calendarCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  weekdayRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.xs,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  cellWrapper: {
-    width: '14.2857%',
-    alignItems: 'center',
-  },
-  weekdayText: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  dayCell: {
-    width: '14.2857%',
-    minHeight: 52,
-    borderRadius: 10,
-    paddingVertical: 4,
-    paddingHorizontal: 2,
-    alignItems: 'center',
-  },
-  dayCellSelected: {
-    backgroundColor: colors.brand.primary,
-  },
-  dayCellToday: {
-    borderWidth: 1.5,
-    borderColor: colors.brand.accent,
-  },
-  dayCellOutside: {
-    opacity: 0.3,
-  },
-  dayNumber: {
-    ...typography.bodyCaption,
-    fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.text.primary,
-    marginBottom: 2,
-  },
-  dayNumberOutside: {
-    color: colors.text.secondary,
-  },
-  dayNumberSelected: {
-    color: colors.text.onPrimary,
-    fontWeight: '700',
-  },
-  compactAmount: {
-    fontSize: 9,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 11,
-  },
-  selectedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingHorizontal: 2,
-  },
-  selectedHeaderLeft: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  selectedDateTitle: {
-    ...typography.sectionHeader,
-    color: colors.text.primary,
-  },
-  selectedCount: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  selectedTotals: {
-    alignItems: 'flex-end',
-  },
-  selectedIncome: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.income,
-  },
-  selectedExpense: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.expense,
-  },
-  itemWrapper: {
-    overflow: 'hidden',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border.default,
-  },
-  itemFirst: {
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-    borderTopWidth: 1,
-  },
-  itemLast: {
-    borderBottomLeftRadius: radius.card,
-    borderBottomRightRadius: radius.card,
-    borderBottomWidth: 1,
-  },
-  emptyDayCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  emptyDayText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    color: colors.text.secondary,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    listContent: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: 96,
+    },
+    calendarCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.sm,
+      marginBottom: spacing.md,
+    },
+    weekdayRow: {
+      flexDirection: 'row',
+      marginBottom: spacing.xs,
+      paddingVertical: spacing.xs,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    cellWrapper: {
+      width: '14.2857%',
+      alignItems: 'center',
+    },
+    weekdayText: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+    dayCell: {
+      width: '14.2857%',
+      minHeight: 52,
+      borderRadius: 10,
+      paddingVertical: 4,
+      paddingHorizontal: 2,
+      alignItems: 'center',
+    },
+    dayCellSelected: {
+      backgroundColor: theme.brand.primary,
+    },
+    dayCellToday: {
+      borderWidth: 1.5,
+      borderColor: theme.brand.accent,
+    },
+    dayCellOutside: {
+      opacity: 0.3,
+    },
+    dayNumber: {
+      ...typography.bodyCaption,
+      fontSize: 12,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+      marginBottom: 2,
+    },
+    dayNumberOutside: {
+      color: theme.text.secondary,
+    },
+    dayNumberSelected: {
+      color: theme.text.onPrimary,
+      fontWeight: '700',
+    },
+    compactAmount: {
+      fontSize: 9,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      lineHeight: 11,
+    },
+    selectedHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+      paddingHorizontal: 2,
+    },
+    selectedHeaderLeft: {
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    selectedDateTitle: {
+      ...typography.sectionHeader,
+      color: theme.text.primary,
+    },
+    selectedCount: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    selectedTotals: {
+      alignItems: 'flex-end',
+    },
+    selectedIncome: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.income,
+    },
+    selectedExpense: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.expense,
+    },
+    itemWrapper: {
+      overflow: 'hidden',
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border.default,
+    },
+    itemFirst: {
+      borderTopLeftRadius: radius.card,
+      borderTopRightRadius: radius.card,
+      borderTopWidth: 1,
+    },
+    itemLast: {
+      borderBottomLeftRadius: radius.card,
+      borderBottomRightRadius: radius.card,
+      borderBottomWidth: 1,
+    },
+    emptyDayCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+    },
+    emptyDayText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      color: theme.text.secondary,
+    },
+  });

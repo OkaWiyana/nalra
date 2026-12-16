@@ -25,21 +25,32 @@ export const colors = {
     default: '#E2DDD2',
   },
   dark: {
-    background: '#141C19',
-    card: '#1D2824',
-    subtle: '#263530',
-    textPrimary: '#F4F1EA',
-    textSecondary: '#9BA8A2',
+    background: '#0B0D0C',
+    card: '#181B1A',
+    subtle: '#222625',
+    textPrimary: '#F2EFE9',
+    textSecondary: '#949E99',
   },
 } as const;
 
 export type ThemeColors = {
+  isDark: boolean;
   brand: {
     primary: string;
     primaryDark: string;
     accent: string;
+    tint: string;
+    softBg: string;
+    softBorder: string;
+    accentSoftBg: string;
+    accentSoftBorder: string;
   };
   surface: {
+    header: string;
+    headerTrack: string;
+    headerPillActive: string;
+    headerPillText: string;
+    headerButton: string;
     background: string;
     card: string;
     subtle: string;
@@ -49,23 +60,69 @@ export type ThemeColors = {
     secondary: string;
     onPrimary: string;
   };
-  semantic: typeof colors.semantic;
+  semantic: {
+    income: string;
+    incomeBg: string;
+    expense: string;
+    expenseBg: string;
+    expenseBorder: string;
+    transfer: string;
+    transferBg: string;
+  };
   border: {
     default: string;
   };
 };
 
 export const lightThemeColors: ThemeColors = {
-  brand: colors.brand,
-  surface: colors.surface,
+  isDark: false,
+  brand: {
+    ...colors.brand,
+    tint: colors.brand.primary,
+    softBg: '#EDF2EF',
+    softBorder: '#D4E2DA',
+    accentSoftBg: '#FFF7ED',
+    accentSoftBorder: '#F3D8B6',
+  },
+  surface: {
+    header: colors.brand.primary,
+    headerTrack: 'rgba(248, 245, 238, 0.14)',
+    headerPillActive: colors.surface.card,
+    headerPillText: colors.brand.primary,
+    headerButton: 'rgba(248, 245, 238, 0.14)',
+    ...colors.surface,
+  },
   text: colors.text,
-  semantic: colors.semantic,
+  semantic: {
+    income: colors.semantic.income,
+    incomeBg: '#E8F3EE',
+    expense: colors.semantic.expense,
+    expenseBg: '#F9ECEA',
+    expenseBorder: '#E9C5C1',
+    transfer: colors.semantic.transfer,
+    transferBg: '#EBF0F7',
+  },
   border: colors.border,
 };
 
 export const darkThemeColors: ThemeColors = {
-  brand: colors.brand,
+  isDark: true,
+  brand: {
+    primary: '#32725A',
+    primaryDark: '#265946',
+    accent: '#DE9A52',
+    tint: '#6EC4A3',
+    softBg: '#1A2823',
+    softBorder: '#2B443B',
+    accentSoftBg: '#231D16',
+    accentSoftBorder: '#473624',
+  },
   surface: {
+    header: '#101915',
+    headerTrack: 'rgba(0, 0, 0, 0.34)',
+    headerPillActive: '#32725A',
+    headerPillText: '#FFFFFF',
+    headerButton: 'rgba(255, 255, 255, 0.08)',
     background: colors.dark.background,
     card: colors.dark.card,
     subtle: colors.dark.subtle,
@@ -73,11 +130,19 @@ export const darkThemeColors: ThemeColors = {
   text: {
     primary: colors.dark.textPrimary,
     secondary: colors.dark.textSecondary,
-    onPrimary: colors.text.onPrimary,
+    onPrimary: '#FFFFFF',
   },
-  semantic: colors.semantic,
+  semantic: {
+    income: '#52C490',
+    incomeBg: '#162921',
+    expense: '#E8786C',
+    expenseBg: '#2A1B1A',
+    expenseBorder: '#52302D',
+    transfer: '#73A1E0',
+    transferBg: '#192330',
+  },
   border: {
-    default: colors.dark.subtle,
+    default: '#2B302E',
   },
 };
 

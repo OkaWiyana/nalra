@@ -26,7 +26,8 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { getCategoryStatsByDateRange } from '../database/queries';
 import type { RootStackParamList } from '../navigation/types';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type {
   CategoryStatItem,
   CategoryType,
@@ -54,6 +55,8 @@ const STAT_TYPES: ReadonlyArray<{ value: CategoryType; label: string }> = [
 ];
 
 export function StatsScreen() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<NavigationProp>();
 
   const accounts = useFinanceStore((s) => s.accounts);
@@ -233,7 +236,7 @@ export function StatsScreen() {
               <View style={styles.insightIconBadge}>
                 <Flame
                   size={16}
-                  color={colors.brand.accent}
+                  color={theme.brand.accent}
                   strokeWidth={2.2}
                 />
               </View>
@@ -264,13 +267,13 @@ export function StatsScreen() {
                 donut
                 radius={92}
                 innerRadius={58}
-                innerCircleColor={colors.surface.card}
+                innerCircleColor={theme.surface.card}
                 focusOnPress
                 toggleFocusOnPress
                 isAnimated
                 animationDuration={450}
                 strokeWidth={2}
-                strokeColor={colors.surface.card}
+                strokeColor={theme.surface.card}
                 centerLabelComponent={() => (
                   <View style={styles.centerLabel}>
                     <Text style={styles.centerCaption} numberOfLines={1}>
@@ -394,7 +397,7 @@ export function StatsScreen() {
               </View>
               <ChevronRight
                 size={16}
-                color={colors.text.secondary}
+                color={theme.text.secondary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -444,7 +447,7 @@ export function StatsScreen() {
             ) : (
               <Search
                 size={18}
-                color={colors.text.onPrimary}
+                color={theme.text.onPrimary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             )}
@@ -518,7 +521,7 @@ export function StatsScreen() {
           >
             <ChevronLeft
               size={20}
-              color={colors.text.onPrimary}
+              color={theme.text.onPrimary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -539,7 +542,7 @@ export function StatsScreen() {
           >
             <ChevronRight
               size={20}
-              color={colors.text.onPrimary}
+              color={theme.text.onPrimary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -574,7 +577,7 @@ export function StatsScreen() {
       <View style={styles.body}>
         {isLoading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={colors.brand.primary} />
+            <ActivityIndicator size="large" color={theme.brand.tint} />
           </View>
         ) : (
           <FlatList<CategoryStatItem>
@@ -595,7 +598,7 @@ export function StatsScreen() {
                 <View style={styles.emptyIconBadge}>
                   <PieChartIcon
                     size={28}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </View>
@@ -619,408 +622,409 @@ export function StatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.brand.primary,
-  },
-  topHeader: {
-    backgroundColor: colors.brand.primary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  headerTitle: {
-    ...typography.screenTitle,
-    color: colors.text.onPrimary,
-  },
-  searchToggleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(248, 245, 238, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchToggleBtnActive: {
-    backgroundColor: colors.brand.accent,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: 'rgba(248, 245, 238, 0.14)',
-    borderRadius: radius.input,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    marginBottom: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.onPrimary,
-    paddingVertical: 4,
-  },
-  periodTabs: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(248, 245, 238, 0.12)',
-    borderRadius: radius.input,
-    padding: 3,
-    marginBottom: spacing.sm,
-  },
-  periodTabItem: {
-    flex: 1,
-    paddingVertical: 5,
-    borderRadius: radius.input - 2,
-    alignItems: 'center',
-  },
-  periodTabItemActive: {
-    backgroundColor: colors.brand.accent,
-  },
-  periodTabText: {
-    ...typography.bodyCaption,
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(248, 245, 238, 0.8)',
-  },
-  periodTabTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  monthSwitcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  monthButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(248, 245, 238, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthButtonPressed: {
-    backgroundColor: 'rgba(248, 245, 238, 0.22)',
-  },
-  monthLabel: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.onPrimary,
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: spacing.sm,
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(248, 245, 238, 0.14)',
-    borderRadius: radius.input,
-    padding: 4,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.input - 2,
-    alignItems: 'center',
-  },
-  segmentItemActive: {
-    backgroundColor: colors.surface.card,
-  },
-  segmentText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(248, 245, 238, 0.8)',
-  },
-  segmentTextActive: {
-    color: colors.brand.primary,
-  },
-  body: {
-    flex: 1,
-    backgroundColor: colors.surface.background,
-  },
-  scrollContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing['2xl'],
-  },
-  emptyListContent: {
-    flexGrow: 1,
-  },
-  loadingBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  assetFilterRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  assetChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  assetChipActive: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primary,
-  },
-  assetChipText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  assetChipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  insightBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: '#FFF7ED',
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: '#F3D8B6',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    marginBottom: spacing.md,
-  },
-  insightIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FDE8CE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  insightText: {
-    ...typography.bodyCaption,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: colors.text.primary,
-    flex: 1,
-  },
-  insightHighlight: {
-    fontWeight: '700',
-    color: colors.brand.primary,
-  },
-  chartCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  chartWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
-  },
-  centerLabel: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-    width: 104,
-  },
-  centerCaption: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    color: colors.text.secondary,
-    textAlign: 'center',
-  },
-  centerAmount: {
-    ...typography.amountRow,
-    fontSize: 14,
-    color: colors.text.primary,
-    marginTop: 2,
-  },
-  centerPercent: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    color: colors.brand.accent,
-    marginTop: 1,
-  },
-  legendGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.default,
-    gap: spacing.sm,
-  },
-  legendItem: {
-    width: '48%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  legendText: {
-    ...typography.bodyCaption,
-    color: colors.text.primary,
-    flex: 1,
-  },
-  legendPct: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-  },
-  listHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingHorizontal: 2,
-  },
-  listSectionTitle: {
-    ...typography.sectionHeader,
-    color: colors.text.primary,
-  },
-  listHint: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-  },
-  rowCardWrapper: {
-    backgroundColor: colors.surface.card,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border.default,
-    overflow: 'hidden',
-  },
-  rowCardFirst: {
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-    borderTopWidth: 1,
-  },
-  rowCardLast: {
-    borderBottomLeftRadius: radius.card,
-    borderBottomRightRadius: radius.card,
-    borderBottomWidth: 1,
-  },
-  categoryRow: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  categoryRowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  categoryRowPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  categoryTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  categoryLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  categoryIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  categoryMeta: {
-    flex: 1,
-  },
-  categoryName: {
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  categoryCount: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  tabularText: {
-    fontVariant: ['tabular-nums'],
-  },
-  categoryRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  amountStack: {
-    alignItems: 'flex-end',
-  },
-  categoryAmount: {
-    ...typography.amountRow,
-    color: colors.text.primary,
-  },
-  categoryPct: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.subtle,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-  },
-  emptyCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.xl,
-    alignItems: 'center',
-    marginTop: spacing.md,
-  },
-  emptyIconBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  emptyTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-  },
-  emptySubtitle: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text.secondary,
-    textAlign: 'center',
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.surface.header,
+    },
+    topHeader: {
+      backgroundColor: theme.surface.header,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    headerTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    headerTitle: {
+      ...typography.screenTitle,
+      color: theme.text.onPrimary,
+    },
+    searchToggleBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.surface.headerButton,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchToggleBtnActive: {
+      backgroundColor: theme.brand.accent,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: theme.surface.headerTrack,
+      borderRadius: radius.input,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      marginBottom: spacing.sm,
+    },
+    searchInput: {
+      flex: 1,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.onPrimary,
+      paddingVertical: 4,
+    },
+    periodTabs: {
+      flexDirection: 'row',
+      backgroundColor: theme.surface.headerTrack,
+      borderRadius: radius.input,
+      padding: 3,
+      marginBottom: spacing.sm,
+    },
+    periodTabItem: {
+      flex: 1,
+      paddingVertical: 5,
+      borderRadius: radius.input - 2,
+      alignItems: 'center',
+    },
+    periodTabItemActive: {
+      backgroundColor: theme.brand.accent,
+    },
+    periodTabText: {
+      ...typography.bodyCaption,
+      fontSize: 12,
+      fontWeight: '600',
+      color: 'rgba(248, 245, 238, 0.78)',
+    },
+    periodTabTextActive: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    monthSwitcher: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    monthButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: theme.surface.headerButton,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    monthButtonPressed: {
+      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    monthLabel: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.onPrimary,
+      flex: 1,
+      textAlign: 'center',
+      marginHorizontal: spacing.sm,
+    },
+    segmentedControl: {
+      flexDirection: 'row',
+      backgroundColor: theme.surface.headerTrack,
+      borderRadius: radius.input,
+      padding: 4,
+    },
+    segmentItem: {
+      flex: 1,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.input - 2,
+      alignItems: 'center',
+    },
+    segmentItemActive: {
+      backgroundColor: theme.surface.headerPillActive,
+    },
+    segmentText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: 'rgba(248, 245, 238, 0.78)',
+    },
+    segmentTextActive: {
+      color: theme.surface.headerPillText,
+    },
+    body: {
+      flex: 1,
+      backgroundColor: theme.surface.background,
+    },
+    scrollContent: {
+      padding: spacing.lg,
+      paddingBottom: spacing['2xl'],
+    },
+    emptyListContent: {
+      flexGrow: 1,
+    },
+    loadingBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    assetFilterRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    assetChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    assetChipActive: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    assetChipText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    assetChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    insightBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: theme.brand.accentSoftBg,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.brand.accentSoftBorder,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+      marginBottom: spacing.md,
+    },
+    insightIconBadge: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: theme.isDark ? '#382B1D' : '#FDE8CE',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    insightText: {
+      ...typography.bodyCaption,
+      fontSize: 12.5,
+      lineHeight: 18,
+      color: theme.text.primary,
+      flex: 1,
+    },
+    insightHighlight: {
+      fontWeight: '700',
+      color: theme.brand.tint,
+    },
+    chartCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    chartWrapper: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.sm,
+    },
+    centerLabel: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.xs,
+      width: 104,
+    },
+    centerCaption: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      color: theme.text.secondary,
+      textAlign: 'center',
+    },
+    centerAmount: {
+      ...typography.amountRow,
+      fontSize: 14,
+      color: theme.text.primary,
+      marginTop: 2,
+    },
+    centerPercent: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      color: theme.brand.accent,
+      marginTop: 1,
+    },
+    legendGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginTop: spacing.md,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.default,
+      gap: spacing.sm,
+    },
+    legendItem: {
+      width: '48%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    legendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    legendText: {
+      ...typography.bodyCaption,
+      color: theme.text.primary,
+      flex: 1,
+    },
+    legendPct: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+    },
+    listHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+      paddingHorizontal: 2,
+    },
+    listSectionTitle: {
+      ...typography.sectionHeader,
+      color: theme.text.primary,
+    },
+    listHint: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+    },
+    rowCardWrapper: {
+      backgroundColor: theme.surface.card,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border.default,
+      overflow: 'hidden',
+    },
+    rowCardFirst: {
+      borderTopLeftRadius: radius.card,
+      borderTopRightRadius: radius.card,
+      borderTopWidth: 1,
+    },
+    rowCardLast: {
+      borderBottomLeftRadius: radius.card,
+      borderBottomRightRadius: radius.card,
+      borderBottomWidth: 1,
+    },
+    categoryRow: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    categoryRowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    categoryRowPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    categoryTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    categoryLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    categoryIconBadge: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    categoryMeta: {
+      flex: 1,
+    },
+    categoryName: {
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    categoryCount: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    tabularText: {
+      fontVariant: ['tabular-nums'],
+    },
+    categoryRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    amountStack: {
+      alignItems: 'flex-end',
+    },
+    categoryAmount: {
+      ...typography.amountRow,
+      color: theme.text.primary,
+    },
+    categoryPct: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    progressTrack: {
+      height: 6,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.subtle,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: radius.pill,
+    },
+    emptyCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.xl,
+      alignItems: 'center',
+      marginTop: spacing.md,
+    },
+    emptyIconBadge: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    emptyTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+      marginBottom: spacing.xs,
+    },
+    emptySubtitle: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.text.secondary,
+      textAlign: 'center',
+    },
+  });

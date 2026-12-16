@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image as ImageIcon } from 'lucide-react-native';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { TransactionWithDetails } from '../types/finance';
 import { formatIDR } from '../utils/currency';
 import { formatTime } from '../utils/date';
@@ -13,25 +14,31 @@ interface TransactionItemProps {
   isLast?: boolean;
 }
 
-function getAmountColor(type: TransactionWithDetails['type']): string {
+function getAmountColor(
+  type: TransactionWithDetails['type'],
+  theme: ThemeColors,
+): string {
   switch (type) {
     case 'income':
-      return colors.semantic.income;
+      return theme.semantic.income;
     case 'expense':
-      return colors.semantic.expense;
+      return theme.semantic.expense;
     case 'transfer':
-      return colors.semantic.transfer;
+      return theme.semantic.transfer;
   }
 }
 
-function getBadgeBackground(type: TransactionWithDetails['type']): string {
+function getBadgeBackground(
+  type: TransactionWithDetails['type'],
+  theme: ThemeColors,
+): string {
   switch (type) {
     case 'income':
-      return '#E8F3EE';
+      return theme.semantic.incomeBg;
     case 'expense':
-      return '#F9ECEA';
+      return theme.semantic.expenseBg;
     case 'transfer':
-      return '#EBF0F7';
+      return theme.semantic.transferBg;
   }
 }
 
@@ -40,8 +47,10 @@ export function TransactionItem({
   onPress,
   isLast = false,
 }: TransactionItemProps) {
-  const amountColor = getAmountColor(transaction.type);
-  const badgeBackground = getBadgeBackground(transaction.type);
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const amountColor = getAmountColor(transaction.type, theme);
+  const badgeBackground = getBadgeBackground(transaction.type, theme);
 
   const categoryLabel =
     transaction.type === 'transfer'
@@ -94,7 +103,7 @@ export function TransactionItem({
             </View>
           ) : null}
           {transaction.receipt_uri ? (
-            <ImageIcon size={12} color={colors.text.secondary} strokeWidth={2} />
+            <ImageIcon size={12} color={theme.text.secondary} strokeWidth={2} />
           ) : null}
         </View>
         <Text style={styles.subtitle} numberOfLines={1}>
@@ -112,69 +121,70 @@ export function TransactionItem({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface.card,
-  },
-  rowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  rowPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  iconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  content: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  title: {
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-    flexShrink: 1,
-  },
-  tagPill: {
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.pill,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  subtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  rightColumn: {
-    alignItems: 'flex-end',
-  },
-  amount: {
-    ...typography.amountRow,
-  },
-  timeText: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    fontVariant: ['tabular-nums'],
-    marginTop: 2,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      backgroundColor: theme.surface.card,
+    },
+    rowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    rowPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    iconBadge: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    content: {
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    titleLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    title: {
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+      flexShrink: 1,
+    },
+    tagPill: {
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.pill,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    tagText: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    subtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    rightColumn: {
+      alignItems: 'flex-end',
+    },
+    amount: {
+      ...typography.amountRow,
+    },
+    timeText: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      fontVariant: ['tabular-nums'],
+      marginTop: 2,
+    },
+  });

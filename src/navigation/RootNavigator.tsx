@@ -10,6 +10,7 @@ import {
   type LucideProps,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccountDetailScreen } from '../screens/AccountDetailScreen';
 import { AccountsScreen } from '../screens/AccountsScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
 import { CategoryTransactionsScreen } from '../screens/CategoryTransactionsScreen';
@@ -17,7 +18,8 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { TransactionFormScreen } from '../screens/TransactionFormScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
-import { colors, layout, radius } from '../theme/tokens';
+import { layout, radius } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -27,11 +29,16 @@ function renderTabIcon(
   IconComponent: React.ComponentType<LucideProps>,
   focused: boolean,
   color: string,
-  size: number
+  size: number,
+  indicatorColor: string
 ) {
   return (
     <View style={styles.tabIconWrapper}>
-      {focused ? <View style={styles.activeIndicator} /> : null}
+      {focused ? (
+        <View
+          style={[styles.activeIndicator, { backgroundColor: indicatorColor }]}
+        />
+      ) : null}
       <IconComponent
         size={size}
         color={color}
@@ -43,13 +50,14 @@ function renderTabIcon(
 
 function MainTabNavigator() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
 
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand.primary,
-        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarActiveTintColor: theme.brand.tint,
+        tabBarInactiveTintColor: theme.text.secondary,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
@@ -59,9 +67,9 @@ function MainTabNavigator() {
           height: layout.tabBarHeight + insets.bottom,
           paddingTop: 6,
           paddingBottom: Math.max(insets.bottom, 6),
-          backgroundColor: colors.surface.card,
+          backgroundColor: theme.surface.card,
           borderTopWidth: 1,
-          borderTopColor: colors.border.default,
+          borderTopColor: theme.border.default,
           elevation: 0,
         },
       }}
@@ -71,7 +79,7 @@ function MainTabNavigator() {
         component={TransactionsScreen}
         options={{
           tabBarIcon: ({ focused, color, size }) =>
-            renderTabIcon(ReceiptText, focused, color, size),
+            renderTabIcon(ReceiptText, focused, color, size, theme.brand.accent),
         }}
       />
       <Tab.Screen
@@ -79,7 +87,7 @@ function MainTabNavigator() {
         component={StatsScreen}
         options={{
           tabBarIcon: ({ focused, color, size }) =>
-            renderTabIcon(PieChart, focused, color, size),
+            renderTabIcon(PieChart, focused, color, size, theme.brand.accent),
         }}
       />
       <Tab.Screen
@@ -87,7 +95,7 @@ function MainTabNavigator() {
         component={AccountsScreen}
         options={{
           tabBarIcon: ({ focused, color, size }) =>
-            renderTabIcon(Wallet, focused, color, size),
+            renderTabIcon(Wallet, focused, color, size, theme.brand.accent),
         }}
       />
       <Tab.Screen
@@ -95,7 +103,7 @@ function MainTabNavigator() {
         component={SettingsScreen}
         options={{
           tabBarIcon: ({ focused, color, size }) =>
-            renderTabIcon(Settings, focused, color, size),
+            renderTabIcon(Settings, focused, color, size, theme.brand.accent),
         }}
       />
     </Tab.Navigator>
@@ -114,7 +122,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 3,
     borderRadius: radius.pill,
-    backgroundColor: colors.brand.accent,
   },
 });
 
@@ -129,6 +136,10 @@ export function RootNavigator() {
           presentation: 'modal',
           animation: 'slide_from_bottom',
         }}
+      />
+      <Stack.Screen
+        name="AccountDetail"
+        component={AccountDetailScreen}
       />
       <Stack.Screen
         name="CategoryTransactions"

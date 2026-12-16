@@ -1,44 +1,86 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NalraDialogModal } from './src/components/NalraDialogModal';
 import { NalraLogo } from './src/components/NalraLogo';
 import { SplashIntro } from './src/components/SplashIntro';
+import { UpdateModal } from './src/components/UpdateModal';
+import { setDismissedUpdateVersion } from './src/database/queries';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import {
+  checkForStartupUpdate,
+  type AppReleaseInfo,
+} from './src/services/updateService';
+import { showNalraDialog } from './src/store/useDialogStore';
 import { useFinanceStore } from './src/store/useFinanceStore';
-import { colors, radius, spacing, typography } from './src/theme/tokens';
-
-const NalraNavigationTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.brand.primary,
-    background: colors.surface.background,
-    card: colors.surface.card,
-    text: colors.text.primary,
-    border: colors.border.default,
-    notification: colors.brand.accent,
-  },
-};
+import { radius, spacing, typography } from './src/theme/tokens';
+import { useTheme } from './src/theme/useTheme';
 
 export default function App() {
   const isInitialized = useFinanceStore((s) => s.isInitialized);
   const error = useFinanceStore((s) => s.error);
   const initialize = useFinanceStore((s) => s.initialize);
   const resetAllData = useFinanceStore((s) => s.resetAllData);
+  const theme = useTheme();
+
+  const navigationTheme = useMemo(() => {
+    const base = theme.isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: theme.isDark,
+      colors: {
+        ...base.colors,
+        primary: theme.brand.tint,
+        background: theme.surface.background,
+        card: theme.surface.card,
+        text: theme.text.primary,
+        border: theme.border.default,
+        notification: theme.brand.accent,
+      },
+    };
+  }, [theme]);
 
   const [isSplashDone, setIsSplashDone] = useState(false);
+  const [startupRelease, setStartupRelease] = useState<AppReleaseInfo | null>(
+    null
+  );
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
 
   useEffect(() => {
     void initialize();
   }, [initialize]);
 
+  useEffect(() => {
+    if (!isInitialized || !isSplashDone || error) {
+      return;
+    }
+
+    let active = true;
+    void checkForStartupUpdate().then((release) => {
+      if (active && release) {
+        setStartupRelease(release);
+        setIsUpdateModalOpen(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isInitialized, isSplashDone, error]);
+
   const handleEmergencyReset = () => {
-    Alert.alert(
-      'Reset Database Lokal?',
-      'Gunakan opsi ini hanya jika struktur database lama rusak dan gagal dimuat.',
-      [
+    showNalraDialog({
+      title: 'Reset Database Lokal?',
+      message:
+        'Gunakan opsi ini hanya jika struktur database lama rusak dan gagal dimuat.',
+      tone: 'danger',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Reset & Muat Ulang',
@@ -47,37 +89,73 @@ export default function App() {
             void resetAllData().catch(() => undefined);
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <View style={styles.root}>
+      <View style={[styles.root, { backgroundColor: theme.surface.header }]}>
         {isInitialized ? (
-          <NavigationContainer theme={NalraNavigationTheme}>
+          <NavigationContainer theme={navigationTheme}>
             <RootNavigator />
           </NavigationContainer>
         ) : error ? (
-          <View style={styles.errorContainer}>
+          <View
+            style={[
+              styles.errorContainer,
+              { backgroundColor: theme.surface.header },
+            ]}
+          >
             <NalraLogo size={64} withBackground={false} />
-            <View style={styles.errorCard}>
-              <Text style={styles.errorTitle}>Gagal Memuat Database</Text>
-              <Text style={styles.errorMessage} selectable>
+            <View
+              style={[
+                styles.errorCard,
+                {
+                  backgroundColor: theme.surface.card,
+                  borderColor: theme.border.default,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text style={[styles.errorTitle, { color: theme.text.primary }]}>
+                Gagal Memuat Database
+              </Text>
+              <Text
+                style={[styles.errorMessage, { color: theme.text.secondary }]}
+                selectable
+              >
                 {error}
               </Text>
               <Pressable
                 onPress={() => void initialize()}
-                style={styles.retryButton}
+                style={[
+                  styles.retryButton,
+                  { backgroundColor: theme.brand.primary },
+                ]}
               >
-                <Text style={styles.retryButtonText}>Coba Lagi</Text>
+                <Text
+                  style={[
+                    styles.retryButtonText,
+                    { color: theme.text.onPrimary },
+                  ]}
+                >
+                  Coba Lagi
+                </Text>
               </Pressable>
               <Pressable
                 onPress={handleEmergencyReset}
                 style={styles.resetButton}
               >
-                <Text style={styles.resetButtonText}>Reset & Muat Ulang</Text>
+                <Text
+                  style={[
+                    styles.resetButtonText,
+                    { color: theme.semantic.expense },
+                  ]}
+                >
+                  Reset & Muat Ulang
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -89,6 +167,17 @@ export default function App() {
             onFinish={() => setIsSplashDone(true)}
           />
         ) : null}
+
+        <UpdateModal
+          visible={isUpdateModalOpen}
+          release={startupRelease}
+          onDismissLater={(version) => {
+            void setDismissedUpdateVersion(version).catch(() => undefined);
+          }}
+          onClose={() => setIsUpdateModalOpen(false)}
+        />
+
+        <NalraDialogModal />
       </View>
     </SafeAreaProvider>
   );
@@ -97,18 +186,15 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.brand.primary,
   },
   errorContainer: {
     flex: 1,
-    backgroundColor: colors.brand.primary,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.lg,
   },
   errorCard: {
-    backgroundColor: colors.surface.card,
     borderRadius: radius.card,
     padding: spacing.xl,
     width: '100%',
@@ -117,24 +203,20 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     ...typography.screenTitle,
-    color: colors.text.primary,
     marginBottom: spacing.xs,
   },
   errorMessage: {
     ...typography.bodyCaption,
-    color: colors.text.secondary,
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
   retryButton: {
-    backgroundColor: colors.brand.primary,
     borderRadius: radius.button,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },
   retryButtonText: {
     ...typography.bodyTitle,
-    color: colors.text.onPrimary,
   },
   resetButton: {
     marginTop: spacing.sm,
@@ -143,7 +225,6 @@ const styles = StyleSheet.create({
   },
   resetButtonText: {
     ...typography.bodyCaption,
-    color: colors.semantic.expense,
     fontWeight: '600',
   },
 });

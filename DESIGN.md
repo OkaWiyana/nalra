@@ -31,12 +31,17 @@ Diturunkan langsung dari identitas ikon aplikasi Nalra (lengkungan jalur *off-wh
 | `semantic.transfer` | `#4A6FA5` | Nominal dan ikon transfer antar-aset. |
 | `border.default` | `#E2DDD2` | Garis tepi kartu dan input (1px). |
 
-### Dark Mode Tokens (Opsional / Sistem)
-- `dark.background`: `#141C19`
-- `dark.card`: `#1D2824`
-- `dark.subtle`: `#263530`
-- `dark.textPrimary`: `#F4F1EA`
-- `dark.textSecondary`: `#9BA8A2`
+### Dark Mode Tokens (Default: Ikuti Sistem)
+- Mode tema aktif diselesaikan melalui `useTheme()` (`system` mengikuti `useColorScheme()`, atau pilihan manual `light` / `dark` yang disimpan di `app_settings`).
+- `surface.header` (Dark): `#101915`
+- `dark.background` / `surface.background`: `#0B0D0C`
+- `dark.card` / `surface.card`: `#181B1A`
+- `dark.subtle` / `surface.subtle`: `#222625`
+- `dark.textPrimary` / `text.primary`: `#F2EFE9`
+- `dark.textSecondary` / `text.secondary`: `#949E99`
+- `brand.primary` (Tombol/Pill Aktif): `#2B463C` (Terang) / `#32725A` (Gelap — kontras crisp terhadap `#181B1A` kartu)
+- `brand.tint` (Ikon/Teks Aksen di Kartu): `#2B463C` (Terang) / `#6EC4A3` (Gelap)
+- `border.default`: `#E2DDD2` (Terang) / `#2B302E` (Gelap)
 
 ---
 

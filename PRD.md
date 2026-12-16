@@ -53,6 +53,7 @@
   - Pengelompokan aset: `Tunai`, `Bank`, `E-Wallet`, `Tabungan`, `Kartu`, `Investasi`, dan `Pinjaman`.
   - Header ringkasan kekayaan: **Aset Bersih**, **Total Aset**, dan **Total Utang**.
   - Kolom **Catatan Aset** opsional untuk menyimpan keterangan tambahan dompet (mis. nomor rekening, fungsi dompet, cabang bank, atau jatuh tempo kartu).
+  - **Detail & Laporan Aset (`AccountDetail`):** Ketuk aset untuk melihat saldo terkini, filter periode **Harian**, **Mingguan**, **Bulanan**, dan **Tahunan**, ringkasan uang masuk/keluar/selisih (termasuk pindah saldo masuk & keluar), grafik tren arus uang (`BarChart`), grafik distribusi kategori (`PieChart`), serta daftar riwayat transaksi aset tersebut.
   - Tambah, ubah, sesuaikan saldo, arsipkan/pulihkan aset, dan hapus permanen.
 - **Kelola Kategori & Mode Sub-kategori Per-Kategori (On/Off):**
   - Daftar utama **Kelola Kategori** menampilkan **Kategori Utama** saja agar tetap ringkas.
@@ -75,6 +76,9 @@
 
 ### F-06: Backup Mandiri & Pengaturan
 
+- **Tema Tampilan (`Ikuti Sistem` | `Terang` | `Gelap`):** Default mengikuti pengaturan tampilan sistem perangkat (`system`) dan dapat diubah manual di Pengaturan serta ikut tersimpan dalam cadangan `.nalra`.
+- **Cek Pembaruan Aplikasi (`UpdateModal`):** Pengecekan rilis APK terbaru melalui GitHub Releases secara otomatis saat aplikasi dibuka (maksimal 1x per 12 jam, melewati diam-diam saat offline) dan manual dari menu Pengaturan, lengkap dengan tampilan catatan rilis, unduhan APK di dalam aplikasi, serta peluncuran installer Android.
+- **Pop-up Dialog Konsisten (`NalraDialogModal`):** Seluruh dialog konfirmasi, peringatan, dan notifikasi memakai komponen pop-up custom sesuai desain & tema Nalra.
 - **Kelola Kategori & Ikon:** Akses cepat ke pengaturan kategori utama dan sub-kategori.
 - **Simpan Cadangan Data (`.db`):** Ekspor `nalra.db` melalui menu _Share_ perangkat.
 - **Ekspor ke Excel / CSV:** Ekspor riwayat transaksi dalam format `.csv` (UTF-8 BOM).

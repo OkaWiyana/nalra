@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -18,10 +17,14 @@ import {
   ChevronRight,
   Compass,
   Database,
+  DownloadCloud,
   FileSpreadsheet,
   FileUp,
+  FolderSync,
   HardDriveDownload,
+  PackageCheck,
   ShieldCheck,
+  SunMoon,
   Tag,
   Trash2,
   X,
@@ -29,24 +32,54 @@ import {
 import appConfig from '../../app.json';
 import { ImportResultModal } from '../components/ImportResultModal';
 import { NalraLogo } from '../components/NalraLogo';
+import { NalraRestoreModal } from '../components/NalraRestoreModal';
+import { UpdateModal } from '../components/UpdateModal';
 import {
   exportDatabaseBackup,
+  exportNalraBackup,
   exportTransactionsCsv,
+  inspectNalraBackupFile,
+  restoreNalraBackup,
+  type PreparedNalraBackup,
 } from '../database/backupService';
 import { importMmbakFile } from '../database/mmbakImporter';
+import { setDismissedUpdateVersion } from '../database/queries';
 import type { RootStackParamList } from '../navigation/types';
+import {
+  checkForAppUpdate,
+  type AppReleaseInfo,
+} from '../services/updateService';
+import { showNalraDialog } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
-import type { MmbakImportSummary } from '../types/finance';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
+import type {
+  MmbakImportSummary,
+  NalraRestoreMode,
+  NalraRestoreSummary,
+  ThemeMode,
+} from '../types/finance';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const APP_VERSION = appConfig.expo?.version ?? '1.0.0';
 
+const THEME_OPTIONS: ReadonlyArray<{ value: ThemeMode; label: string }> = [
+  { value: 'system', label: 'Ikuti Sistem' },
+  { value: 'light', label: 'Terang' },
+  { value: 'dark', label: 'Gelap' },
+];
+
 export function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const accounts = useFinanceStore((s) => s.accounts);
   const categories = useFinanceStore((s) => s.categories);
+  const transactions = useFinanceStore((s) => s.transactions);
+  const themeMode = useFinanceStore((s) => s.themeMode);
+  const setThemeMode = useFinanceStore((s) => s.setThemeMode);
   const refreshAll = useFinanceStore((s) => s.refreshAll);
   const resetAllData = useFinanceStore((s) => s.resetAllData);
 
@@ -54,10 +87,55 @@ export function SettingsScreen() {
   const [importSummary, setImportSummary] = useState<MmbakImportSummary | null>(
     null
   );
+  const [nalraRestoreSummary, setNalraRestoreSummary] =
+    useState<NalraRestoreSummary | null>(null);
   const [isResultOpen, setIsResultOpen] = useState(false);
+  const [preparedBackup, setPreparedBackup] =
+    useState<PreparedNalraBackup | null>(null);
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [availableRelease, setAvailableRelease] =
+    useState<AppReleaseInfo | null>(null);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
 
   const isBusy = busyMessage !== null;
+
+  const handleCheckUpdate = async () => {
+    if (isCheckingUpdate || isBusy) {
+      return;
+    }
+
+    setIsCheckingUpdate(true);
+    try {
+      const outcome = await checkForAppUpdate();
+      if (outcome.status === 'available') {
+        setAvailableRelease(outcome.release);
+        setIsUpdateModalOpen(true);
+      } else if (outcome.status === 'up_to_date') {
+        showNalraDialog({
+          title: 'Aplikasi Sudah Terbaru',
+          message: `Nalra versi v${outcome.currentVersion} adalah versi paling baru yang tersedia saat ini.`,
+          tone: 'success',
+        });
+      } else {
+        showNalraDialog({
+          title: 'Belum Ada Rilis Baru',
+          message: `Belum ada rilis APK baru di GitHub. Saat ini Anda memakai Nalra v${outcome.currentVersion}.`,
+          tone: 'info',
+        });
+      }
+    } catch {
+      showNalraDialog({
+        title: 'Tidak Dapat Memeriksa',
+        message:
+          'Gagal terhubung ke server GitHub. Pastikan ponsel terhubung ke internet lalu coba lagi.',
+        tone: 'warning',
+      });
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
 
   const handleImportMmbak = async () => {
     if (isBusy) {
@@ -81,6 +159,7 @@ export function SettingsScreen() {
       const summary = await importMmbakFile(selectedAsset.uri);
       await refreshAll();
 
+      setNalraRestoreSummary(null);
       setImportSummary(summary);
       setIsResultOpen(true);
     } catch (error) {
@@ -88,10 +167,124 @@ export function SettingsScreen() {
         error instanceof Error
           ? error.message
           : 'Gagal mengimpor file backup Realbyte (.mmbak).';
-      Alert.alert('Impor Gagal', message);
+      showNalraDialog({ title: 'Impor Gagal', message, tone: 'danger' });
     } finally {
       setBusyMessage(null);
     }
+  };
+
+  const handleExportNalra = async () => {
+    if (isBusy) {
+      return;
+    }
+
+    setBusyMessage(
+      'Mengemas cadangan lengkap Nalra (.nalra) beserta foto bukti nota...'
+    );
+    try {
+      await exportNalraBackup();
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gagal membuat paket cadangan Nalra.';
+      showNalraDialog({ title: 'Ekspor Gagal', message, tone: 'danger' });
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handlePickNalraBackup = async () => {
+    if (isBusy) {
+      return;
+    }
+
+    try {
+      const pickerResult = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: Platform.OS === 'ios',
+        multiple: false,
+      });
+
+      if (pickerResult.canceled || pickerResult.assets.length === 0) {
+        return;
+      }
+
+      const selectedAsset = pickerResult.assets[0];
+      setBusyMessage('Memeriksa isi file cadangan Nalra...');
+
+      const prepared = await inspectNalraBackupFile(selectedAsset.uri);
+      setPreparedBackup(prepared);
+      setIsRestoreModalOpen(true);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gagal membaca file cadangan Nalra.';
+      showNalraDialog({
+        title: 'Cadangan Tidak Valid',
+        message,
+        tone: 'warning',
+      });
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const executeRestore = async (
+    targetBackup: PreparedNalraBackup,
+    mode: NalraRestoreMode
+  ) => {
+    setIsRestoreModalOpen(false);
+    setBusyMessage(
+      mode === 'replace'
+        ? 'Memulihkan seluruh data dan foto nota ke perangkat ini...'
+        : 'Menggabungkan catatan baru tanpa duplikasi...'
+    );
+    try {
+      const summary = await restoreNalraBackup(targetBackup, mode);
+      await refreshAll();
+      setPreparedBackup(null);
+      setImportSummary(null);
+      setNalraRestoreSummary(summary);
+      setIsResultOpen(true);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gagal memulihkan file cadangan Nalra.';
+      showNalraDialog({ title: 'Pemulihan Gagal', message, tone: 'danger' });
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handleSelectRestoreMode = (mode: NalraRestoreMode) => {
+    if (!preparedBackup) {
+      return;
+    }
+    const currentBackup = preparedBackup;
+    if (mode === 'replace' && (accounts.length > 0 || transactions.length > 0)) {
+      showNalraDialog({
+        title: 'Ganti Semua Data Saat Ini?',
+        message:
+          'Seluruh aset, kategori, dan catatan transaksi yang ada di HP ini akan diganti dengan isi file cadangan.',
+        tone: 'danger',
+        buttons: [
+          { text: 'Batal', style: 'cancel' },
+          {
+            text: 'Ya, Ganti Semua',
+            style: 'destructive',
+            onPress: () => {
+              void executeRestore(currentBackup, 'replace');
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    void executeRestore(currentBackup, mode);
   };
 
   const handleExportDb = async () => {
@@ -107,7 +300,7 @@ export function SettingsScreen() {
         error instanceof Error
           ? error.message
           : 'Gagal mengekspor cadangan database.';
-      Alert.alert('Ekspor Gagal', message);
+      showNalraDialog({ title: 'Ekspor Gagal', message, tone: 'danger' });
     } finally {
       setBusyMessage(null);
     }
@@ -126,7 +319,7 @@ export function SettingsScreen() {
         error instanceof Error
           ? error.message
           : 'Gagal mengekspor laporan CSV.';
-      Alert.alert('Ekspor Gagal', message);
+      showNalraDialog({ title: 'Ekspor Gagal', message, tone: 'danger' });
     } finally {
       setBusyMessage(null);
     }
@@ -136,14 +329,16 @@ export function SettingsScreen() {
     setBusyMessage('Menghapus seluruh data dan menyiapkan ulang aplikasi...');
     try {
       await resetAllData();
-      Alert.alert(
-        'Reset Selesai',
-        'Seluruh data transaksi dan akun telah dihapus. Grup akun & kategori dasar telah disiapkan ulang.'
-      );
+      showNalraDialog({
+        title: 'Reset Selesai',
+        message:
+          'Seluruh data transaksi dan aset telah dihapus. Grup aset & kategori dasar telah disiapkan ulang.',
+        tone: 'success',
+      });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Gagal mereset database lokal.';
-      Alert.alert('Reset Gagal', message);
+      showNalraDialog({ title: 'Reset Gagal', message, tone: 'danger' });
     } finally {
       setBusyMessage(null);
     }
@@ -154,19 +349,23 @@ export function SettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      'Reset Semua Data?',
-      'Seluruh catatan transaksi, akun/dompet, anggaran, dan hasil impor akan dihapus permanen dari perangkat ini.',
-      [
+    showNalraDialog({
+      title: 'Reset Semua Data?',
+      message:
+        'Seluruh catatan transaksi, aset, anggaran, dan hasil impor akan dihapus permanen dari perangkat ini.',
+      tone: 'warning',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Lanjutkan',
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
-              'Konfirmasi Terakhir',
-              'Tindakan ini tidak dapat dibatalkan. Pastikan Anda telah mengekspor cadangan (.db atau .csv) jika masih diperlukan. Hapus seluruh data sekarang?',
-              [
+            showNalraDialog({
+              title: 'Konfirmasi Terakhir',
+              message:
+                'Tindakan ini tidak dapat dibatalkan. Pastikan Anda telah mengekspor cadangan (.nalra atau .db) jika masih diperlukan. Hapus seluruh data sekarang?',
+              tone: 'danger',
+              buttons: [
                 { text: 'Batal', style: 'cancel' },
                 {
                   text: 'Ya, Hapus Semua',
@@ -175,12 +374,12 @@ export function SettingsScreen() {
                     void executeReset();
                   },
                 },
-              ]
-            );
+              ],
+            });
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   return (
@@ -203,6 +402,48 @@ export function SettingsScreen() {
       >
         <Text style={styles.sectionTitle}>Kustomisasi</Text>
         <View style={styles.card}>
+          <View style={[styles.themeBlock, styles.rowBorder]}>
+            <View style={styles.themeHeaderRow}>
+              <View style={styles.iconBadge}>
+                <SunMoon
+                  size={20}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              </View>
+              <View style={styles.actionContent}>
+                <Text style={styles.actionTitle}>Tema Tampilan</Text>
+                <Text style={styles.actionSubtitle}>
+                  Otomatis mengikuti tema HP atau atur terang/gelap secara manual.
+                </Text>
+              </View>
+            </View>
+            <View style={styles.themeSegmented}>
+              {THEME_OPTIONS.map((opt) => {
+                const active = themeMode === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => void setThemeMode(opt.value)}
+                    style={[
+                      styles.themeSegmentItem,
+                      active && styles.themeSegmentItemActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.themeSegmentText,
+                        active && styles.themeSegmentTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           <Pressable
             onPress={() => navigation.navigate('Categories')}
             disabled={isBusy}
@@ -214,7 +455,7 @@ export function SettingsScreen() {
             <View style={styles.iconBadge}>
               <Tag
                 size={20}
-                color={colors.brand.primary}
+                color={theme.brand.tint}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -226,7 +467,7 @@ export function SettingsScreen() {
             </View>
             <ChevronRight
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -234,6 +475,68 @@ export function SettingsScreen() {
 
         <Text style={styles.sectionTitle}>Cadangan & Ekspor</Text>
         <View style={styles.card}>
+          <Pressable
+            onPress={() => void handleExportNalra()}
+            disabled={isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              styles.rowBorder,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              <PackageCheck
+                size={20}
+                color={theme.brand.tint}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>
+                Buat Cadangan Lengkap (.nalra)
+              </Text>
+              <Text style={styles.actionSubtitle}>
+                Simpan seluruh aset, kategori, transaksi, dan foto nota ke 1 file siap pindah HP atau gabung data.
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handlePickNalraBackup()}
+            disabled={isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              styles.rowBorder,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              <FolderSync
+                size={20}
+                color={theme.brand.accent}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>
+                Pulihkan / Gabung Cadangan Nalra
+              </Text>
+              <Text style={styles.actionSubtitle}>
+                Impor file .nalra atau .db untuk pindah HP (ganti semua) atau sinkronkan catatan antar-perangkat tanpa duplikat.
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
           <Pressable
             onPress={() => void handleExportDb()}
             disabled={isBusy}
@@ -246,19 +549,19 @@ export function SettingsScreen() {
             <View style={styles.iconBadge}>
               <HardDriveDownload
                 size={20}
-                color={colors.brand.primary}
+                color={theme.brand.tint}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
             <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Simpan Cadangan Data (.db)</Text>
+              <Text style={styles.actionTitle}>Simpan Database Mentah (.db)</Text>
               <Text style={styles.actionSubtitle}>
-                Salin file nalra.db untuk disimpan ke Google Drive atau penyimpanan HP Anda.
+                Salin file database SQLite untuk cadangan cepat atau arsip pribadi Anda.
               </Text>
             </View>
             <ChevronRight
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -274,7 +577,7 @@ export function SettingsScreen() {
             <View style={styles.iconBadge}>
               <FileSpreadsheet
                 size={20}
-                color={colors.semantic.income}
+                color={theme.semantic.income}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -286,7 +589,7 @@ export function SettingsScreen() {
             </View>
             <ChevronRight
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -305,7 +608,7 @@ export function SettingsScreen() {
             <View style={styles.iconBadge}>
               <FileUp
                 size={20}
-                color={colors.brand.primary}
+                color={theme.brand.tint}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -319,7 +622,7 @@ export function SettingsScreen() {
             </View>
             <ChevronRight
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -331,7 +634,7 @@ export function SettingsScreen() {
             <View style={styles.iconBadgeSubtle}>
               <Database
                 size={18}
-                color={colors.brand.primary}
+                color={theme.brand.tint}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -348,7 +651,7 @@ export function SettingsScreen() {
             <View style={styles.iconBadgeSubtle}>
               <ShieldCheck
                 size={18}
-                color={colors.semantic.income}
+                color={theme.semantic.income}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
@@ -367,6 +670,7 @@ export function SettingsScreen() {
             onPress={() => setIsAboutOpen(true)}
             style={({ pressed }) => [
               styles.actionRow,
+              styles.rowBorder,
               pressed && styles.actionRowPressed,
             ]}
           >
@@ -389,7 +693,41 @@ export function SettingsScreen() {
             </View>
             <ChevronRight
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handleCheckUpdate()}
+            disabled={isCheckingUpdate || isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              {isCheckingUpdate ? (
+                <ActivityIndicator size="small" color={theme.brand.tint} />
+              ) : (
+                <DownloadCloud
+                  size={20}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              )}
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Cek Pembaruan</Text>
+              <Text style={styles.actionSubtitle}>
+                {isCheckingUpdate
+                  ? 'Memeriksa versi terbaru di GitHub...'
+                  : 'Periksa versi terbaru dan unduh APK langsung di aplikasi.'}
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -408,12 +746,12 @@ export function SettingsScreen() {
             <View style={styles.iconBadgeDanger}>
               <Trash2
                 size={20}
-                color={colors.semantic.expense}
+                color={theme.semantic.expense}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </View>
             <View style={styles.actionContent}>
-              <Text style={[styles.actionTitle, { color: colors.semantic.expense }]}>
+              <Text style={[styles.actionTitle, { color: theme.semantic.expense }]}>
                 Reset Semua Data
               </Text>
               <Text style={styles.actionSubtitle}>
@@ -422,7 +760,7 @@ export function SettingsScreen() {
             </View>
             <ChevronRight
               size={18}
-              color={colors.semantic.expense}
+              color={theme.semantic.expense}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -436,7 +774,7 @@ export function SettingsScreen() {
       <Modal visible={isBusy} transparent animationType="fade">
         <View style={styles.loadingBackdrop}>
           <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color={colors.brand.primary} />
+            <ActivityIndicator size="large" color={theme.brand.tint} />
             <Text style={styles.loadingTitle}>Memproses Data...</Text>
             <Text style={styles.loadingSubtitle}>{busyMessage}</Text>
           </View>
@@ -446,7 +784,31 @@ export function SettingsScreen() {
       <ImportResultModal
         visible={isResultOpen}
         summary={importSummary}
-        onClose={() => setIsResultOpen(false)}
+        nalraSummary={nalraRestoreSummary}
+        onClose={() => {
+          setIsResultOpen(false);
+          setImportSummary(null);
+          setNalraRestoreSummary(null);
+        }}
+      />
+
+      <NalraRestoreModal
+        visible={isRestoreModalOpen}
+        prepared={preparedBackup}
+        onSelectMode={handleSelectRestoreMode}
+        onClose={() => {
+          setIsRestoreModalOpen(false);
+          setPreparedBackup(null);
+        }}
+      />
+
+      <UpdateModal
+        visible={isUpdateModalOpen}
+        release={availableRelease}
+        onDismissLater={(version) => {
+          void setDismissedUpdateVersion(version).catch(() => undefined);
+        }}
+        onClose={() => setIsUpdateModalOpen(false)}
       />
 
       <Modal
@@ -485,7 +847,7 @@ export function SettingsScreen() {
               >
                 <X
                   size={20}
-                  color={colors.text.secondary}
+                  color={theme.text.secondary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </Pressable>
@@ -499,7 +861,7 @@ export function SettingsScreen() {
                 <View style={styles.aboutBlockHeader}>
                   <Compass
                     size={16}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                   <Text style={styles.aboutBlockTitle}>
@@ -549,281 +911,313 @@ export function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.brand.primary,
-  },
-  header: {
-    backgroundColor: colors.brand.primary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-  },
-  headerBrandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  headerTitle: {
-    ...typography.screenTitle,
-    color: colors.text.onPrimary,
-  },
-  headerSubtitle: {
-    ...typography.bodyCaption,
-    color: 'rgba(248, 245, 238, 0.75)',
-    marginTop: 2,
-  },
-  body: {
-    flex: 1,
-    backgroundColor: colors.surface.background,
-  },
-  scrollContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing['2xl'],
-  },
-  sectionTitle: {
-    ...typography.sectionHeader,
-    color: colors.text.secondary,
-    marginBottom: spacing.sm,
-    marginTop: spacing.xs,
-    paddingHorizontal: 2,
-  },
-  card: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    overflow: 'hidden',
-    marginBottom: spacing.lg,
-  },
-  rowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.lg,
-  },
-  actionRowPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  dangerRowPressed: {
-    backgroundColor: '#F9ECEA',
-  },
-  iconBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#EDF2EF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  iconBadgeDanger: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#F9ECEA',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  actionContent: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  actionTitle: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  actionSubtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 3,
-    lineHeight: 17,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.lg,
-  },
-  iconBadgeSubtle: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  infoValue: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 2,
-    lineHeight: 17,
-  },
-  tabularCount: {
-    fontVariant: ['tabular-nums'],
-    fontWeight: '600',
-  },
-  aboutLogoWrap: {
-    marginRight: spacing.md,
-  },
-  aboutTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
-  versionBadge: {
-    backgroundColor: '#EDF2EF',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  versionBadgeText: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    color: colors.brand.primary,
-  },
-  aboutTagline: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.brand.accent,
-    marginTop: 2,
-  },
-  footerVersion: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-    marginBottom: spacing.lg,
-  },
-  aboutBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.52)',
-    justifyContent: 'flex-end',
-  },
-  aboutSheet: {
-    maxHeight: '82%',
-    backgroundColor: colors.surface.card,
-    borderTopLeftRadius: radius.card + 4,
-    borderTopRightRadius: radius.card + 4,
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border.default,
-  },
-  aboutSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  aboutSheetBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    flex: 1,
-  },
-  aboutSheetName: {
-    ...typography.screenTitle,
-    fontSize: 20,
-    color: colors.text.primary,
-    letterSpacing: 0.4,
-  },
-  aboutSheetTagline: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.brand.accent,
-    marginTop: 2,
-  },
-  aboutCloseBtn: {
-    padding: 4,
-  },
-  aboutScrollContent: {
-    gap: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  aboutBlock: {
-    backgroundColor: colors.surface.background,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.md + 2,
-  },
-  aboutBlockHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-    marginBottom: 4,
-  },
-  aboutBlockTitle: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.brand.primary,
-    marginBottom: 4,
-  },
-  aboutBlockBody: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text.primary,
-  },
-  aboutQuoteCard: {
-    backgroundColor: '#EDF2EF',
-    borderRadius: radius.input,
-    padding: spacing.md,
-    alignItems: 'center',
-  },
-  aboutQuoteText: {
-    ...typography.bodyTitle,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.brand.primary,
-    textAlign: 'center',
-  },
-  loadingBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  loadingCard: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    padding: spacing.xl,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  loadingTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  loadingSubtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.surface.header,
+    },
+    header: {
+      backgroundColor: theme.surface.header,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.lg,
+    },
+    headerBrandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    headerTitle: {
+      ...typography.screenTitle,
+      color: theme.text.onPrimary,
+    },
+    headerSubtitle: {
+      ...typography.bodyCaption,
+      color: 'rgba(248, 245, 238, 0.75)',
+      marginTop: 2,
+    },
+    body: {
+      flex: 1,
+      backgroundColor: theme.surface.background,
+    },
+    scrollContent: {
+      padding: spacing.lg,
+      paddingBottom: spacing['2xl'],
+    },
+    sectionTitle: {
+      ...typography.sectionHeader,
+      color: theme.text.secondary,
+      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
+      paddingHorizontal: 2,
+    },
+    card: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      overflow: 'hidden',
+      marginBottom: spacing.lg,
+    },
+    rowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    themeBlock: {
+      padding: spacing.lg,
+    },
+    themeHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: spacing.md,
+    },
+    themeSegmented: {
+      flexDirection: 'row',
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      padding: 4,
+    },
+    themeSegmentItem: {
+      flex: 1,
+      paddingVertical: spacing.xs + 3,
+      borderRadius: radius.input - 2,
+      alignItems: 'center',
+    },
+    themeSegmentItemActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    themeSegmentText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    themeSegmentTextActive: {
+      color: theme.text.onPrimary,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: spacing.lg,
+    },
+    actionRowPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    dangerRowPressed: {
+      backgroundColor: theme.semantic.expenseBg,
+    },
+    iconBadge: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: theme.brand.softBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    iconBadgeDanger: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: theme.semantic.expenseBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    actionContent: {
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    actionTitle: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    actionSubtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 3,
+      lineHeight: 17,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: spacing.lg,
+    },
+    iconBadgeSubtle: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    infoContent: {
+      flex: 1,
+    },
+    infoLabel: {
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    infoValue: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 2,
+      lineHeight: 17,
+    },
+    tabularCount: {
+      fontVariant: ['tabular-nums'],
+      fontWeight: '600',
+    },
+    aboutLogoWrap: {
+      marginRight: spacing.md,
+    },
+    aboutTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+    },
+    versionBadge: {
+      backgroundColor: theme.brand.softBg,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 2,
+    },
+    versionBadgeText: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      color: theme.brand.tint,
+    },
+    aboutTagline: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.brand.accent,
+      marginTop: 2,
+    },
+    footerVersion: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+      textAlign: 'center',
+      marginTop: spacing.xs,
+      marginBottom: spacing.lg,
+    },
+    aboutBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(20, 28, 25, 0.6)',
+      justifyContent: 'flex-end',
+    },
+    aboutSheet: {
+      maxHeight: '82%',
+      backgroundColor: theme.surface.card,
+      borderTopLeftRadius: radius.card + 4,
+      borderTopRightRadius: radius.card + 4,
+      padding: spacing.xl,
+      borderTopWidth: 1,
+      borderColor: theme.border.default,
+    },
+    aboutSheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.lg,
+      gap: spacing.sm,
+    },
+    aboutSheetBrand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      flex: 1,
+    },
+    aboutSheetName: {
+      ...typography.screenTitle,
+      fontSize: 20,
+      color: theme.text.primary,
+      letterSpacing: 0.4,
+    },
+    aboutSheetTagline: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.brand.accent,
+      marginTop: 2,
+    },
+    aboutCloseBtn: {
+      padding: 4,
+    },
+    aboutScrollContent: {
+      gap: spacing.md,
+      paddingBottom: spacing.md,
+    },
+    aboutBlock: {
+      backgroundColor: theme.surface.background,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.md + 2,
+    },
+    aboutBlockHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+      marginBottom: 4,
+    },
+    aboutBlockTitle: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.brand.tint,
+      marginBottom: 4,
+    },
+    aboutBlockBody: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.text.primary,
+    },
+    aboutQuoteCard: {
+      backgroundColor: theme.brand.softBg,
+      borderRadius: radius.input,
+      padding: spacing.md,
+      alignItems: 'center',
+    },
+    aboutQuoteText: {
+      ...typography.bodyTitle,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.brand.tint,
+      textAlign: 'center',
+    },
+    loadingBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(20, 28, 25, 0.6)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    loadingCard: {
+      width: '100%',
+      maxWidth: 320,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      padding: spacing.xl,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    loadingTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+      marginTop: spacing.md,
+      marginBottom: spacing.xs,
+    },
+    loadingSubtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
+  });

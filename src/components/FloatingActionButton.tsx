@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
-import { colors, layout, radius } from '../theme/tokens';
+import { layout, radius } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 
 interface FloatingActionButtonProps {
   onPress: () => void;
@@ -12,6 +13,8 @@ export function FloatingActionButton({
   onPress,
   accessibilityLabel = 'Tambah transaksi baru',
 }: FloatingActionButtonProps) {
+  const theme = useTheme();
+
   return (
     <View pointerEvents="box-none" style={styles.container}>
       <Pressable
@@ -20,6 +23,10 @@ export function FloatingActionButton({
         accessibilityLabel={accessibilityLabel}
         style={({ pressed }) => [
           styles.button,
+          {
+            backgroundColor: theme.brand.accent,
+            shadowColor: theme.isDark ? '#000000' : '#1C2622',
+          },
           pressed ? styles.buttonPressed : null,
         ]}
       >
@@ -40,10 +47,8 @@ const styles = StyleSheet.create({
     width: layout.fabSize,
     height: layout.fabSize,
     borderRadius: radius.fab,
-    backgroundColor: colors.brand.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1C2622',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
     shadowRadius: 10,

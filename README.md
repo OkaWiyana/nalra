@@ -5,6 +5,18 @@ Aplikasi pencatat keuangan pribadi yang tenang, bebas iklan, dan berjalan sepenu
 
 ---
 
+## Unduh Aplikasi (Android APK)
+
+Aplikasi Nalra tersedia gratis tanpa iklan dan bisa langsung dipasang di ponsel Android Anda:
+
+1. Buka halaman **[Rilis Terbaru Nalra](https://github.com/OkaWiyana/nalra/releases/latest)**.
+2. Unduh file **`.apk`** pada bagian **Assets**.
+3. Buka file `.apk` di ponsel Anda lalu izinkan pemasangan aplikasi (*Install unknown apps*).
+
+> **Pembaruan Berikutnya Lebih Praktis:** Setelah terpasang, Anda dapat memeriksa dan mengunduh pembaruan versi terbaru langsung dari menu **Pengaturan → Cek Pembaruan** di dalam aplikasi tanpa menghapus catatan keuangan Anda.
+
+---
+
 ## Tentang Nalra
 
 Banyak aplikasi keuangan justru membuat penggunanya lelah oleh iklan yang mengganggu, istilah akuntansi yang kaku, atau tampilan yang terlalu ramai.
@@ -32,8 +44,9 @@ Banyak aplikasi keuangan justru membuat penggunanya lelah oleh iklan yang mengga
 
 - **Transaksi Harian, Kalender & Tahunan:** Catat pengeluaran, pemasukan, dan pindah saldo antar-aset; pantau ringkasan bulanan, kalender harian, serta rekap tahunan.
 - **Statistik Arus Kas:** Filter periode harian, mingguan, bulanan, atau tahunan; filter per aset; cari catatan berdasarkan kata kunci; dan telusuri rincian tiap kategori.
-- **Aset & Kantong:** Kelola tunai, rekening bank, e-wallet, tabungan, investasi, hingga pinjaman dalam satu ringkasan Aset Bersih.
+- **Aset & Kantong:** Kelola tunai, rekening bank, e-wallet, tabungan, investasi, hingga pinjaman dalam satu ringkasan Aset Bersih, serta ketuk tiap aset untuk melihat laporan harian, mingguan, bulanan, hingga tahunan lengkap dengan grafik arus uang dan rincian kategorinya.
 - **Kategori & Ikon Fleksibel:** Tambah atau ubah kategori sesuka hati, aktifkan sub-kategori per kategori jika perlu, dan cari ikon dengan mudah.
+- **Tema Terang & Gelap Otomatis:** Secara bawaan mengikuti tema perangkat Anda, atau bisa dipilih manual antara mode Terang dan Gelap di menu Pengaturan.
 - **Pindah Data & Cadangan Mandiri:** Dukung impor riwayat backup `.mmbak` dari Realbyte Money Manager tanpa duplikasi, serta ekspor cadangan data dan laporan CSV kapan saja.
 
 ---

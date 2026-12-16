@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type {
   AccountWithGroup,
   Category,
@@ -54,6 +55,8 @@ export function TransactionFilterModal({
   onApply,
   onClose,
 }: TransactionFilterModalProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [draft, setDraft] = useState<TransactionFilterState>(value);
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export function TransactionFilterModal({
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
               <X
                 size={20}
-                color={colors.text.secondary}
+                color={theme.text.secondary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -257,107 +260,108 @@ export function TransactionFilterModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: colors.surface.card,
-    borderTopLeftRadius: radius.card + 4,
-    borderTopRightRadius: radius.card + 4,
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border.default,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  title: {
-    ...typography.screenTitle,
-    color: colors.text.primary,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionLabel: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  wrapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 3,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.subtle,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  chipActive: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primary,
-  },
-  chipText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  chipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  resetBtn: {
-    flex: 1,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    backgroundColor: colors.surface.background,
-    alignItems: 'center',
-  },
-  resetBtnPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  resetBtnText: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  applyBtn: {
-    flex: 1.5,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.button,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
-  },
-  applyBtnPressed: {
-    backgroundColor: colors.brand.primaryDark,
-  },
-  applyBtnText: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.onPrimary,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      maxHeight: '85%',
+      backgroundColor: theme.surface.card,
+      borderTopLeftRadius: radius.card + 4,
+      borderTopRightRadius: radius.card + 4,
+      padding: spacing.xl,
+      borderTopWidth: 1,
+      borderColor: theme.border.default,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: spacing.sm,
+    },
+    title: {
+      ...typography.screenTitle,
+      color: theme.text.primary,
+    },
+    closeBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sectionLabel: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    wrapRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    chip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 3,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.subtle,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    chipActive: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    chipText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    chipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.xl,
+    },
+    resetBtn: {
+      flex: 1,
+      paddingVertical: spacing.md + 2,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      backgroundColor: theme.surface.background,
+      alignItems: 'center',
+    },
+    resetBtnPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    resetBtnText: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    applyBtn: {
+      flex: 1.5,
+      paddingVertical: spacing.md + 2,
+      borderRadius: radius.button,
+      backgroundColor: theme.brand.primary,
+      alignItems: 'center',
+    },
+    applyBtnPressed: {
+      backgroundColor: theme.brand.primaryDark,
+    },
+    applyBtnText: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
+    },
+  });

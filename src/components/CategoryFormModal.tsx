@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -23,10 +22,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
+import type { NalraDialogConfig } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { Category, CategoryType } from '../types/finance';
 import { CategoryIcon, searchCategoryIcons } from './CategoryIcon';
+import { NalraInlineDialog } from './NalraDialogModal';
 
 interface CategoryFormModalProps {
   visible: boolean;
@@ -43,6 +45,8 @@ export function CategoryFormModal({
   onClose,
   onSaved,
 }: CategoryFormModalProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const categories = useFinanceStore((s) => s.categories);
   const addCategory = useFinanceStore((s) => s.addCategory);
   const editCategory = useFinanceStore((s) => s.editCategory);
@@ -63,6 +67,9 @@ export function CategoryFormModal({
   const [iconSearch, setIconSearch] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [inlineDialog, setInlineDialog] = useState<NalraDialogConfig | null>(
+    null
+  );
 
   const filteredIcons = useMemo(
     () => searchCategoryIcons(iconSearch),
@@ -178,10 +185,11 @@ export function CategoryFormModal({
   };
 
   const handleDeleteSubCategory = (sub: Category) => {
-    Alert.alert(
-      'Hapus Sub-kategori?',
-      `Sub-kategori "${sub.name}" akan dihapus dari daftar pilihan.`,
-      [
+    setInlineDialog({
+      title: 'Hapus Sub-kategori?',
+      message: `Sub-kategori "${sub.name}" akan dihapus dari daftar pilihan.`,
+      tone: 'danger',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Hapus',
@@ -203,8 +211,8 @@ export function CategoryFormModal({
             })();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const handleSave = async () => {
@@ -249,10 +257,11 @@ export function CategoryFormModal({
     if (!category) {
       return;
     }
-    Alert.alert(
-      'Hapus Kategori?',
-      `Kategori "${category.name}" akan dihapus dari daftar pilihan. Catatan transaksi lama yang memakai kategori ini tetap tersimpan aman.`,
-      [
+    setInlineDialog({
+      title: 'Hapus Kategori?',
+      message: `Kategori "${category.name}" akan dihapus dari daftar pilihan. Catatan transaksi lama yang memakai kategori ini tetap tersimpan aman.`,
+      tone: 'danger',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Hapus',
@@ -274,8 +283,8 @@ export function CategoryFormModal({
             })();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   return (
@@ -303,7 +312,7 @@ export function CategoryFormModal({
                 >
                   <ArrowLeft
                     size={20}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -327,7 +336,7 @@ export function CategoryFormModal({
                 >
                   <Trash2
                     size={19}
-                    color={colors.semantic.expense}
+                    color={theme.semantic.expense}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -335,7 +344,7 @@ export function CategoryFormModal({
               <Pressable onPress={onClose} hitSlop={10} style={styles.iconBtn}>
                 <X
                   size={20}
-                  color={colors.text.secondary}
+                  color={theme.text.secondary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </Pressable>
@@ -347,14 +356,14 @@ export function CategoryFormModal({
               <View style={styles.iconSearchBar}>
                 <Search
                   size={16}
-                  color={colors.text.secondary}
+                  color={theme.text.secondary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
                 <TextInput
                   value={iconSearch}
                   onChangeText={setIconSearch}
                   placeholder="Cari ikon (mis. motor, uang, dolar, globe, pura)..."
-                  placeholderTextColor={colors.text.secondary}
+                  placeholderTextColor={theme.text.secondary}
                   style={styles.iconSearchInput}
                   autoFocus
                 />
@@ -362,7 +371,7 @@ export function CategoryFormModal({
                   <Pressable onPress={() => setIconSearch('')} hitSlop={8}>
                     <X
                       size={16}
-                      color={colors.text.secondary}
+                      color={theme.text.secondary}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   </Pressable>
@@ -400,8 +409,8 @@ export function CategoryFormModal({
                             size={20}
                             color={
                               selected
-                                ? colors.text.onPrimary
-                                : colors.brand.primary
+                                ? theme.text.onPrimary
+                                : theme.brand.tint
                             }
                           />
                         </Pressable>
@@ -478,7 +487,7 @@ export function CategoryFormModal({
               value={name}
               onChangeText={setName}
               placeholder="Contoh: Kopi, Langganan, Freelance"
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={theme.text.secondary}
               style={styles.input}
               autoFocus={!isEditing}
             />
@@ -495,7 +504,7 @@ export function CategoryFormModal({
                 <CategoryIcon
                   name={icon}
                   size={20}
-                  color={colors.brand.primary}
+                  color={theme.brand.tint}
                 />
               </View>
               <View style={styles.iconSelectorTextBlock}>
@@ -506,7 +515,7 @@ export function CategoryFormModal({
               </View>
               <ChevronDown
                 size={18}
-                color={colors.text.secondary}
+                color={theme.text.secondary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -528,8 +537,8 @@ export function CategoryFormModal({
                   disabled={isSubBusy}
                   onValueChange={(val) => void handleToggleSubEnabled(val)}
                   trackColor={{
-                    false: colors.border.default,
-                    true: colors.brand.primary,
+                    false: theme.border.default,
+                    true: theme.brand.primary,
                   }}
                   thumbColor="#FFFFFF"
                 />
@@ -561,7 +570,7 @@ export function CategoryFormModal({
                           >
                             <Check
                               size={16}
-                              color={colors.semantic.income}
+                              color={theme.semantic.income}
                               strokeWidth={2.2}
                             />
                           </Pressable>
@@ -574,7 +583,7 @@ export function CategoryFormModal({
                           >
                             <X
                               size={16}
-                              color={colors.text.secondary}
+                              color={theme.text.secondary}
                               strokeWidth={2}
                             />
                           </Pressable>
@@ -593,7 +602,7 @@ export function CategoryFormModal({
                           >
                             <Pencil
                               size={15}
-                              color={colors.text.secondary}
+                              color={theme.text.secondary}
                               strokeWidth={layout.iconStrokeWidth}
                             />
                           </Pressable>
@@ -603,7 +612,7 @@ export function CategoryFormModal({
                           >
                             <Trash2
                               size={15}
-                              color={colors.semantic.expense}
+                              color={theme.semantic.expense}
                               strokeWidth={layout.iconStrokeWidth}
                             />
                           </Pressable>
@@ -618,7 +627,7 @@ export function CategoryFormModal({
                     value={newSubName}
                     onChangeText={setNewSubName}
                     placeholder="Tambah sub-kategori baru..."
-                    placeholderTextColor={colors.text.secondary}
+                    placeholderTextColor={theme.text.secondary}
                     style={styles.subAddInput}
                   />
                   <Pressable
@@ -647,7 +656,7 @@ export function CategoryFormModal({
               ]}
             >
               {isSaving ? (
-                <ActivityIndicator color={colors.text.onPrimary} />
+                <ActivityIndicator color={theme.text.onPrimary} />
               ) : (
                 <Text style={styles.saveButtonText}>
                   {isEditing ? 'Simpan Perubahan' : 'Simpan Kategori'}
@@ -658,322 +667,328 @@ export function CategoryFormModal({
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <NalraInlineDialog
+        config={inlineDialog}
+        onDismiss={() => setInlineDialog(null)}
+      />
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    maxHeight: '90%',
-    backgroundColor: colors.surface.card,
-    borderTopLeftRadius: radius.card + 4,
-    borderTopRightRadius: radius.card + 4,
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border.default,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  headerTitleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flex: 1,
-  },
-  iconPickerScroll: {
-    paddingBottom: spacing.md,
-  },
-  iconSelectorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-  },
-  iconSelectorCardPressed: {
-    opacity: 0.85,
-  },
-  iconSelectorBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: colors.surface.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  iconSelectorTextBlock: {
-    flex: 1,
-  },
-  iconSelectorTitle: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  iconSelectorSubtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    ...typography.screenTitle,
-    color: colors.text.primary,
-  },
-  typeBadgeRow: {
-    flexDirection: 'row',
-    marginTop: spacing.xs,
-  },
-  typeBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  typeBadgeExpense: {
-    backgroundColor: '#F9ECEA',
-  },
-  typeBadgeIncome: {
-    backgroundColor: '#E8F3EE',
-  },
-  typeBadgeText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-  },
-  typeBadgeTextExpense: {
-    color: colors.semantic.expense,
-  },
-  typeBadgeTextIncome: {
-    color: colors.semantic.income,
-  },
-  label: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginBottom: spacing.xs,
-    marginTop: spacing.md,
-  },
-  typeRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  typeChip: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.input,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-  },
-  typeChipActive: {
-    backgroundColor: colors.brand.primary,
-  },
-  typeChipText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  typeChipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  input: {
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  iconPickerContainer: {
-    flexShrink: 1,
-  },
-  iconSearchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    marginBottom: spacing.md,
-  },
-  iconSearchInput: {
-    flex: 1,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.primary,
-    paddingVertical: 4,
-  },
-  emptyIconSearchText: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    paddingVertical: spacing.xl,
-  },
-  subToggleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    marginTop: spacing.md,
-  },
-  subToggleTextBlock: {
-    flex: 1,
-  },
-  subToggleTitle: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  subToggleSubtitle: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    lineHeight: 15,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  iconGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  iconTile: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  iconTileSelected: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primaryDark,
-  },
-  errorText: {
-    ...typography.bodyCaption,
-    color: colors.semantic.expense,
-    marginTop: spacing.sm,
-  },
-  saveButton: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  saveButtonPressed: {
-    backgroundColor: colors.brand.primaryDark,
-  },
-  saveButtonDisabled: {
-    opacity: 0.65,
-  },
-  saveButtonText: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.onPrimary,
-  },
-  subSection: {
-    marginTop: spacing.xs,
-  },
-  subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    marginBottom: spacing.xs,
-  },
-  subName: {
-    flex: 1,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.primary,
-  },
-  subEditInput: {
-    flex: 1,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input - 2,
-    borderWidth: 1,
-    borderColor: colors.brand.primary,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.primary,
-  },
-  subActionBtn: {
-    padding: 4,
-  },
-  subAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  subAddInput: {
-    flex: 1,
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.primary,
-  },
-  subAddBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.input,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subAddBtnDisabled: {
-    opacity: 0.45,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      maxHeight: '90%',
+      backgroundColor: theme.surface.card,
+      borderTopLeftRadius: radius.card + 4,
+      borderTopRightRadius: radius.card + 4,
+      padding: spacing.xl,
+      borderTopWidth: 1,
+      borderColor: theme.border.default,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: spacing.sm,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    headerTitleLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      flex: 1,
+    },
+    iconPickerScroll: {
+      paddingBottom: spacing.md,
+    },
+    iconSelectorCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+    },
+    iconSelectorCardPressed: {
+      opacity: 0.85,
+    },
+    iconSelectorBadge: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      backgroundColor: theme.surface.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    iconSelectorTextBlock: {
+      flex: 1,
+    },
+    iconSelectorTitle: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    iconSelectorSubtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    iconBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      ...typography.screenTitle,
+      color: theme.text.primary,
+    },
+    typeBadgeRow: {
+      flexDirection: 'row',
+      marginTop: spacing.xs,
+    },
+    typeBadge: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    typeBadgeExpense: {
+      backgroundColor: theme.semantic.expenseBg,
+    },
+    typeBadgeIncome: {
+      backgroundColor: theme.semantic.incomeBg,
+    },
+    typeBadgeText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+    },
+    typeBadgeTextExpense: {
+      color: theme.semantic.expense,
+    },
+    typeBadgeTextIncome: {
+      color: theme.semantic.income,
+    },
+    label: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+      marginBottom: spacing.xs,
+      marginTop: spacing.md,
+    },
+    typeRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    typeChip: {
+      flex: 1,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.input,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+    },
+    typeChipActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    typeChipText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    typeChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    input: {
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    iconPickerContainer: {
+      flexShrink: 1,
+    },
+    iconSearchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      marginBottom: spacing.md,
+    },
+    iconSearchInput: {
+      flex: 1,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.primary,
+      paddingVertical: 4,
+    },
+    emptyIconSearchText: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      textAlign: 'center',
+      paddingVertical: spacing.xl,
+    },
+    subToggleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+      marginTop: spacing.md,
+    },
+    subToggleTextBlock: {
+      flex: 1,
+    },
+    subToggleTitle: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    subToggleSubtitle: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      lineHeight: 15,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    iconGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    iconTile: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    iconTileSelected: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primaryDark,
+    },
+    errorText: {
+      ...typography.bodyCaption,
+      color: theme.semantic.expense,
+      marginTop: spacing.sm,
+    },
+    saveButton: {
+      backgroundColor: theme.brand.primary,
+      borderRadius: radius.button,
+      paddingVertical: spacing.md + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.xl,
+      marginBottom: spacing.sm,
+    },
+    saveButtonPressed: {
+      backgroundColor: theme.brand.primaryDark,
+    },
+    saveButtonDisabled: {
+      opacity: 0.65,
+    },
+    saveButtonText: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
+    },
+    subSection: {
+      marginTop: spacing.xs,
+    },
+    subRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      marginBottom: spacing.xs,
+    },
+    subName: {
+      flex: 1,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    subEditInput: {
+      flex: 1,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input - 2,
+      borderWidth: 1,
+      borderColor: theme.brand.tint,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 4,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    subActionBtn: {
+      padding: 4,
+    },
+    subAddRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    subAddInput: {
+      flex: 1,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    subAddBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.input,
+      backgroundColor: theme.brand.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    subAddBtnDisabled: {
+      opacity: 0.45,
+    },
+  });
