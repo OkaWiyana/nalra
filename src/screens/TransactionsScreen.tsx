@@ -33,7 +33,8 @@ import { YearlySummaryView } from '../components/YearlySummaryView';
 import { groupTransactionsByDate } from '../database/queries';
 import type { RootStackParamList } from '../navigation/types';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { TransactionWithDetails } from '../types/finance';
 import { formatIDR, roundCurrency } from '../utils/currency';
 import { formatDateSectionHeader, formatMonthYear, toDateStr } from '../utils/date';
@@ -56,6 +57,8 @@ const VIEW_TABS: ReadonlyArray<{ value: ViewMode; label: string }> = [
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export function TransactionsScreen() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<NavigationProp>();
 
   const selectedMonth = useFinanceStore((s) => s.selectedMonth);
@@ -245,10 +248,10 @@ export function TransactionsScreen() {
 
   const netColor =
     monthlySummary.netCashflow > 0
-      ? colors.semantic.income
+      ? theme.semantic.income
       : monthlySummary.netCashflow < 0
-        ? colors.semantic.expense
-        : colors.text.primary;
+        ? theme.semantic.expense
+        : theme.text.primary;
 
   const renderSectionHeader = ({
     section,
@@ -314,7 +317,7 @@ export function TransactionsScreen() {
               >
                 <SlidersHorizontal
                   size={17}
-                  color={hasActiveFilter ? '#FFFFFF' : colors.text.onPrimary}
+                  color={hasActiveFilter ? '#FFFFFF' : theme.text.onPrimary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </Pressable>
@@ -335,7 +338,7 @@ export function TransactionsScreen() {
                 ) : (
                   <Search
                     size={18}
-                    color={colors.text.onPrimary}
+                    color={theme.text.onPrimary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 )}
@@ -396,7 +399,7 @@ export function TransactionsScreen() {
           >
             <ChevronLeft
               size={20}
-              color={colors.text.onPrimary}
+              color={theme.text.onPrimary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -427,7 +430,7 @@ export function TransactionsScreen() {
           >
             <ChevronRight
               size={20}
-              color={colors.text.onPrimary}
+              color={theme.text.onPrimary}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -462,7 +465,7 @@ export function TransactionsScreen() {
             <View style={styles.summaryCol}>
               <Text style={styles.summaryLabel}>Uang Masuk</Text>
               <Text
-                style={[styles.summaryValue, { color: colors.semantic.income }]}
+                style={[styles.summaryValue, { color: theme.semantic.income }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -475,7 +478,7 @@ export function TransactionsScreen() {
             <View style={styles.summaryCol}>
               <Text style={styles.summaryLabel}>Uang Keluar</Text>
               <Text
-                style={[styles.summaryValue, { color: colors.semantic.expense }]}
+                style={[styles.summaryValue, { color: theme.semantic.expense }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -562,7 +565,7 @@ export function TransactionsScreen() {
                 <View style={styles.emptyIconBadge}>
                   <BookOpen
                     size={28}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </View>
@@ -609,301 +612,302 @@ export function TransactionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.brand.primary,
-  },
-  topHeader: {
-    backgroundColor: colors.brand.primary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  brandLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  brandTitle: {
-    ...typography.screenTitle,
-    color: colors.text.onPrimary,
-    letterSpacing: 0.3,
-  },
-  headerSpacer: {
-    width: 36,
-    height: 36,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  activeFilterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFF7ED',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3D8B6',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs + 2,
-  },
-  activeFilterInfo: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  activeFilterText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.brand.primary,
-  },
-  activeFilterSummary: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  clearFilterText: {
-    ...typography.bodyCaption,
-    fontWeight: '700',
-    color: colors.brand.accent,
-  },
-  clearFilterBtn: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-  },
-  searchToggleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(248, 245, 238, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchToggleBtnActive: {
-    backgroundColor: colors.brand.accent,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: 'rgba(248, 245, 238, 0.14)',
-    borderRadius: radius.input,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    marginBottom: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.onPrimary,
-    paddingVertical: 4,
-  },
-  monthSwitcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  monthButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(248, 245, 238, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthButtonPressed: {
-    backgroundColor: 'rgba(248, 245, 238, 0.22)',
-  },
-  monthLabel: {
-    ...typography.screenTitle,
-    fontSize: 18,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.onPrimary,
-  },
-  viewTabs: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(248, 245, 238, 0.14)',
-    borderRadius: radius.input,
-    padding: 3,
-    marginBottom: spacing.md,
-  },
-  viewTabItem: {
-    flex: 1,
-    paddingVertical: 6,
-    borderRadius: radius.input - 2,
-    alignItems: 'center',
-  },
-  viewTabItemActive: {
-    backgroundColor: colors.surface.card,
-  },
-  viewTabText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(248, 245, 238, 0.85)',
-  },
-  viewTabTextActive: {
-    color: colors.brand.primary,
-  },
-  summaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  summaryCol: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: colors.border.default,
-  },
-  summaryLabel: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginBottom: 2,
-  },
-  summaryValue: {
-    ...typography.amountRow,
-    fontSize: 13,
-  },
-  listContainer: {
-    flex: 1,
-    backgroundColor: colors.surface.background,
-  },
-  listContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: 96,
-  },
-  emptyListContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  sectionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dayNumber: {
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    color: colors.text.primary,
-    minWidth: 28,
-  },
-  weekdayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  weekdayText: {
-    ...typography.sectionHeader,
-    color: colors.text.primary,
-  },
-  todayBadge: {
-    backgroundColor: colors.brand.accent,
-    borderRadius: radius.pill,
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-  },
-  todayBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  monthYearSub: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-  },
-  sectionSubtotals: {
-    alignItems: 'flex-end',
-    gap: 1,
-  },
-  dayIncomeText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.income,
-  },
-  dayExpenseText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.expense,
-  },
-  itemCardWrapper: {
-    overflow: 'hidden',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border.default,
-  },
-  itemCardFirst: {
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-    borderTopWidth: 1,
-  },
-  itemCardLast: {
-    borderBottomLeftRadius: radius.card,
-    borderBottomRightRadius: radius.card,
-    borderBottomWidth: 1,
-    marginBottom: spacing.xs,
-  },
-  emptyCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.xl,
-    alignItems: 'center',
-  },
-  emptyIconBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  emptyTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text.secondary,
-    textAlign: 'center',
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.surface.header,
+    },
+    topHeader: {
+      backgroundColor: theme.surface.header,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    brandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    brandLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    brandTitle: {
+      ...typography.screenTitle,
+      color: theme.text.onPrimary,
+      letterSpacing: 0.3,
+    },
+    headerSpacer: {
+      width: 36,
+      height: 36,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    activeFilterBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: theme.brand.accentSoftBg,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.brand.accentSoftBorder,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.xs + 2,
+    },
+    activeFilterInfo: {
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    activeFilterText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.brand.tint,
+    },
+    activeFilterSummary: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    clearFilterText: {
+      ...typography.bodyCaption,
+      fontWeight: '700',
+      color: theme.brand.accent,
+    },
+    clearFilterBtn: {
+      paddingHorizontal: spacing.xs,
+      paddingVertical: 2,
+    },
+    searchToggleBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.surface.headerButton,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchToggleBtnActive: {
+      backgroundColor: theme.brand.accent,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: theme.surface.headerTrack,
+      borderRadius: radius.input,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      marginBottom: spacing.sm,
+    },
+    searchInput: {
+      flex: 1,
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.onPrimary,
+      paddingVertical: 4,
+    },
+    monthSwitcher: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    monthButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: theme.surface.headerButton,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    monthButtonPressed: {
+      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    monthLabel: {
+      ...typography.screenTitle,
+      fontSize: 18,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.onPrimary,
+    },
+    viewTabs: {
+      flexDirection: 'row',
+      backgroundColor: theme.surface.headerTrack,
+      borderRadius: radius.input,
+      padding: 3,
+      marginBottom: spacing.md,
+    },
+    viewTabItem: {
+      flex: 1,
+      paddingVertical: 6,
+      borderRadius: radius.input - 2,
+      alignItems: 'center',
+    },
+    viewTabItemActive: {
+      backgroundColor: theme.surface.headerPillActive,
+    },
+    viewTabText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: 'rgba(248, 245, 238, 0.78)',
+    },
+    viewTabTextActive: {
+      color: theme.surface.headerPillText,
+    },
+    summaryCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.sm,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    summaryCol: {
+      flex: 1,
+      alignItems: 'center',
+      paddingHorizontal: spacing.xs,
+    },
+    summaryDivider: {
+      width: 1,
+      height: 28,
+      backgroundColor: theme.border.default,
+    },
+    summaryLabel: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginBottom: 2,
+    },
+    summaryValue: {
+      ...typography.amountRow,
+      fontSize: 13,
+    },
+    listContainer: {
+      flex: 1,
+      backgroundColor: theme.surface.background,
+    },
+    listContent: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: 96,
+    },
+    emptyListContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+    },
+    sectionHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    dayNumber: {
+      fontSize: 22,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+      minWidth: 28,
+    },
+    weekdayRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    weekdayText: {
+      ...typography.sectionHeader,
+      color: theme.text.primary,
+    },
+    todayBadge: {
+      backgroundColor: theme.brand.accent,
+      borderRadius: radius.pill,
+      paddingHorizontal: 7,
+      paddingVertical: 1,
+    },
+    todayBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    monthYearSub: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+    },
+    sectionSubtotals: {
+      alignItems: 'flex-end',
+      gap: 1,
+    },
+    dayIncomeText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.income,
+    },
+    dayExpenseText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.expense,
+    },
+    itemCardWrapper: {
+      overflow: 'hidden',
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border.default,
+    },
+    itemCardFirst: {
+      borderTopLeftRadius: radius.card,
+      borderTopRightRadius: radius.card,
+      borderTopWidth: 1,
+    },
+    itemCardLast: {
+      borderBottomLeftRadius: radius.card,
+      borderBottomRightRadius: radius.card,
+      borderBottomWidth: 1,
+      marginBottom: spacing.xs,
+    },
+    emptyCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.xl,
+      alignItems: 'center',
+    },
+    emptyIconBadge: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    emptyTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+      marginBottom: spacing.xs,
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.text.secondary,
+      textAlign: 'center',
+    },
+  });

@@ -18,8 +18,12 @@ export type RootStackParamList = {
         transaction?: TransactionWithDetails;
         initialType?: TransactionType;
         initialDateStr?: string;
+        initialAccountId?: number;
       }
     | undefined;
+  AccountDetail: {
+    accountId: number;
+  };
   CategoryTransactions: {
     categoryId: number | null;
     categoryName: string;

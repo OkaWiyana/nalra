@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -38,8 +37,10 @@ import {
   type TransactionTextSuggestions,
 } from '../database/queries';
 import type { RootStackParamList } from '../navigation/types';
+import { showNalraDialog } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { MindfulTag, TransactionType } from '../types/finance';
 import {
   formatIDR,
@@ -64,6 +65,8 @@ const TYPE_OPTIONS: ReadonlyArray<{ value: TransactionType; label: string }> = [
 ];
 
 export function TransactionFormScreen() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<FormRouteProp>();
 
@@ -92,7 +95,10 @@ export function TransactionFormScreen() {
     editingTx?.date_str ?? route.params?.initialDateStr ?? toDateStr(new Date())
   );
   const [accountId, setAccountId] = useState<number>(
-    editingTx?.account_id ?? accounts[0]?.id ?? 0
+    editingTx?.account_id ??
+      route.params?.initialAccountId ??
+      accounts[0]?.id ??
+      0
   );
   const [toAccountId, setToAccountId] = useState<number>(
     editingTx?.to_account_id ?? accounts[1]?.id ?? 0
@@ -329,10 +335,12 @@ export function TransactionFormScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
-          'Izin Galeri Diperlukan',
-          'Izinkan akses galeri agar Anda dapat melampirkan foto bukti nota.'
-        );
+        showNalraDialog({
+          title: 'Izin Galeri Diperlukan',
+          message:
+            'Izinkan akses galeri agar Anda dapat melampirkan foto bukti nota.',
+          tone: 'warning',
+        });
         return;
       }
 
@@ -349,10 +357,14 @@ export function TransactionFormScreen() {
         setReceiptUri(savedPath);
       }
     } catch (error) {
-      Alert.alert(
-        'Gagal Memilih Gambar',
-        error instanceof Error ? error.message : 'Tidak dapat memuat gambar dari galeri.'
-      );
+      showNalraDialog({
+        title: 'Gagal Memilih Gambar',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Tidak dapat memuat gambar dari galeri.',
+        tone: 'danger',
+      });
     } finally {
       setIsPickingImage(false);
     }
@@ -365,10 +377,12 @@ export function TransactionFormScreen() {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
-          'Izin Kamera Diperlukan',
-          'Izinkan akses kamera agar Anda dapat memotret struk atau bukti transaksi.'
-        );
+        showNalraDialog({
+          title: 'Izin Kamera Diperlukan',
+          message:
+            'Izinkan akses kamera agar Anda dapat memotret struk atau bukti transaksi.',
+          tone: 'warning',
+        });
         return;
       }
 
@@ -385,10 +399,14 @@ export function TransactionFormScreen() {
         setReceiptUri(savedPath);
       }
     } catch (error) {
-      Alert.alert(
-        'Gagal Mengambil Foto',
-        error instanceof Error ? error.message : 'Kamera tidak dapat digunakan.'
-      );
+      showNalraDialog({
+        title: 'Gagal Mengambil Foto',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Kamera tidak dapat digunakan.',
+        tone: 'danger',
+      });
     } finally {
       setIsPickingImage(false);
     }
@@ -462,10 +480,12 @@ export function TransactionFormScreen() {
       return;
     }
 
-    Alert.alert(
-      'Hapus Transaksi',
-      'Transaksi ini akan dihapus dan saldo aset terkait akan dikembalikan. Lanjutkan?',
-      [
+    showNalraDialog({
+      title: 'Hapus Transaksi?',
+      message:
+        'Transaksi ini akan dihapus dan saldo aset terkait akan dikembalikan. Lanjutkan?',
+      tone: 'danger',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Hapus',
@@ -487,16 +507,16 @@ export function TransactionFormScreen() {
             })();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const accentColor =
     txType === 'income'
-      ? colors.semantic.income
+      ? theme.semantic.income
       : txType === 'expense'
-        ? colors.semantic.expense
-        : colors.semantic.transfer;
+        ? theme.semantic.expense
+        : theme.semantic.transfer;
 
   const resolvedPreviewUri = resolveReceiptUri(receiptUri);
 
@@ -516,7 +536,7 @@ export function TransactionFormScreen() {
         >
           <X
             size={22}
-            color={colors.text.primary}
+            color={theme.text.primary}
             strokeWidth={layout.iconStrokeWidth}
           />
         </Pressable>
@@ -535,7 +555,7 @@ export function TransactionFormScreen() {
           >
             <Trash2
               size={20}
-              color={colors.semantic.expense}
+              color={theme.semantic.expense}
               strokeWidth={layout.iconStrokeWidth}
             />
           </Pressable>
@@ -594,7 +614,9 @@ export function TransactionFormScreen() {
                 value={amountText}
                 onChangeText={handleAmountChange}
                 placeholder="0"
-                placeholderTextColor={colors.border.default}
+                placeholderTextColor={
+                  theme.isDark ? '#4B5350' : theme.border.default
+                }
                 keyboardType="decimal-pad"
                 style={[styles.amountInput, { color: accentColor }]}
                 autoFocus={!isEditing}
@@ -603,7 +625,7 @@ export function TransactionFormScreen() {
                 style={[
                   styles.amountCentComma,
                   {
-                    color: amountText ? accentColor : colors.text.secondary,
+                    color: amountText ? accentColor : theme.text.secondary,
                   },
                 ]}
               >
@@ -615,14 +637,16 @@ export function TransactionFormScreen() {
                 onChangeText={handleCentChange}
                 onBlur={handleCentBlur}
                 placeholder="00"
-                placeholderTextColor={colors.border.default}
+                placeholderTextColor={
+                  theme.isDark ? '#4B5350' : theme.border.default
+                }
                 keyboardType="number-pad"
                 maxLength={2}
                 selectTextOnFocus
                 style={[
                   styles.amountCentInput,
                   {
-                    color: amountText ? accentColor : colors.text.secondary,
+                    color: amountText ? accentColor : theme.text.secondary,
                   },
                 ]}
               />
@@ -641,7 +665,7 @@ export function TransactionFormScreen() {
             >
               <Calendar
                 size={18}
-                color={colors.brand.primary}
+                color={theme.brand.tint}
                 strokeWidth={layout.iconStrokeWidth}
               />
               <Text style={styles.dateButtonText}>{formatFullDate(dateStr)}</Text>
@@ -674,7 +698,7 @@ export function TransactionFormScreen() {
                 <View style={styles.selectorIconBadge}>
                   <Wallet
                     size={18}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </View>
@@ -692,7 +716,7 @@ export function TransactionFormScreen() {
                 </View>
                 <ChevronDown
                   size={18}
-                  color={colors.text.secondary}
+                  color={theme.text.secondary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </Pressable>
@@ -724,7 +748,7 @@ export function TransactionFormScreen() {
                   <View style={styles.selectorIconBadge}>
                     <Wallet
                       size={18}
-                      color={colors.semantic.transfer}
+                      color={theme.semantic.transfer}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   </View>
@@ -742,7 +766,7 @@ export function TransactionFormScreen() {
                   </View>
                   <ChevronDown
                     size={18}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -771,7 +795,7 @@ export function TransactionFormScreen() {
                   <CategoryIcon
                     name={selectedCategory?.icon ?? 'Tag'}
                     size={18}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                   />
                 </View>
                 <View style={styles.selectorTextBlock}>
@@ -796,7 +820,7 @@ export function TransactionFormScreen() {
                 </View>
                 <ChevronDown
                   size={18}
-                  color={colors.text.secondary}
+                  color={theme.text.secondary}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </Pressable>
@@ -818,7 +842,7 @@ export function TransactionFormScreen() {
                   ? 'Contoh: Tarik tunai ATM / Top up'
                   : 'Contoh: Makan siang warteg'
               }
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={theme.text.secondary}
               style={styles.textInput}
             />
             {filteredTitleSuggestions.length > 0 ? (
@@ -861,7 +885,7 @@ export function TransactionFormScreen() {
                 setFocusedTextField((prev) => (prev === 'note' ? null : prev))
               }
               placeholder="Tambahkan detail transaksi..."
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={theme.text.secondary}
               style={[styles.textInput, styles.noteInput]}
               multiline
               textAlignVertical="top"
@@ -924,7 +948,7 @@ export function TransactionFormScreen() {
                 >
                   <Trash2
                     size={18}
-                    color={colors.semantic.expense}
+                    color={theme.semantic.expense}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -941,7 +965,7 @@ export function TransactionFormScreen() {
                 >
                   <ImagePlus
                     size={18}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                   <Text style={styles.receiptPickText}>Pilih dari Galeri</Text>
@@ -957,7 +981,7 @@ export function TransactionFormScreen() {
                 >
                   <Camera
                     size={18}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                   <Text style={styles.receiptPickText}>Ambil Foto</Text>
@@ -1019,7 +1043,7 @@ export function TransactionFormScreen() {
             ]}
           >
             {isSubmitting ? (
-              <ActivityIndicator color={colors.text.onPrimary} />
+              <ActivityIndicator color={theme.text.onPrimary} />
             ) : (
               <Text style={styles.saveButtonText}>
                 {isEditing ? 'Simpan Perubahan' : 'Simpan Transaksi'}
@@ -1081,7 +1105,7 @@ export function TransactionFormScreen() {
                 >
                   <Plus
                     size={14}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={2.2}
                   />
                   <Text style={styles.inlineAddText}>Tambah Aset</Text>
@@ -1093,7 +1117,7 @@ export function TransactionFormScreen() {
                 >
                   <X
                     size={20}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -1150,7 +1174,7 @@ export function TransactionFormScreen() {
                             style={[
                               styles.pickerAccountBalance,
                               acc.balance < 0 && {
-                                color: colors.semantic.expense,
+                                color: theme.semantic.expense,
                               },
                             ]}
                           >
@@ -1159,7 +1183,7 @@ export function TransactionFormScreen() {
                           {isSelected ? (
                             <Check
                               size={17}
-                              color={colors.brand.primary}
+                              color={theme.brand.tint}
                               strokeWidth={2.4}
                             />
                           ) : null}
@@ -1197,7 +1221,7 @@ export function TransactionFormScreen() {
                   >
                     <ArrowLeft
                       size={18}
-                      color={colors.brand.primary}
+                      color={theme.brand.tint}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   </Pressable>
@@ -1228,7 +1252,7 @@ export function TransactionFormScreen() {
                 >
                   <Plus
                     size={14}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={2.2}
                   />
                   <Text style={styles.inlineAddText}>Buat</Text>
@@ -1240,7 +1264,7 @@ export function TransactionFormScreen() {
                 >
                   <X
                     size={20}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -1266,7 +1290,7 @@ export function TransactionFormScreen() {
                       <CategoryIcon
                         name={pickerParentCategory.icon}
                         size={17}
-                        color={colors.brand.primary}
+                        color={theme.brand.tint}
                       />
                     </View>
                     <Text style={styles.subPickerName}>
@@ -1275,7 +1299,7 @@ export function TransactionFormScreen() {
                     {selectedCategoryId === pickerParentCategory.id ? (
                       <Check
                         size={17}
-                        color={colors.brand.primary}
+                        color={theme.brand.tint}
                         strokeWidth={2.4}
                       />
                     ) : null}
@@ -1300,14 +1324,14 @@ export function TransactionFormScreen() {
                           <CategoryIcon
                             name={sub.icon || pickerParentCategory.icon}
                             size={17}
-                            color={colors.brand.primary}
+                            color={theme.brand.tint}
                           />
                         </View>
                         <Text style={styles.subPickerName}>{sub.name}</Text>
                         {active ? (
                           <Check
                             size={17}
-                            color={colors.brand.primary}
+                            color={theme.brand.tint}
                             strokeWidth={2.4}
                           />
                         ) : null}
@@ -1362,8 +1386,8 @@ export function TransactionFormScreen() {
                             size={18}
                             color={
                               isSelected
-                                ? colors.text.onPrimary
-                                : colors.brand.primary
+                                ? theme.text.onPrimary
+                                : theme.brand.tint
                             }
                           />
                         </View>
@@ -1417,559 +1441,560 @@ export function TransactionFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.surface.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.default,
-    backgroundColor: colors.surface.card,
-  },
-  headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerIconPlaceholder: {
-    width: 36,
-    height: 36,
-  },
-  headerTitle: {
-    ...typography.screenTitle,
-    fontSize: 18,
-    color: colors.text.primary,
-  },
-  scrollContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing['2xl'],
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    padding: 4,
-    marginBottom: spacing.lg,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.input - 2,
-    alignItems: 'center',
-  },
-  segmentItemActive: {
-    backgroundColor: colors.brand.primary,
-  },
-  segmentText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  segmentTextActive: {
-    color: colors.text.onPrimary,
-  },
-  amountCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  amountInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xs,
-  },
-  currencyPrefix: {
-    fontSize: 22,
-    fontWeight: '700',
-    marginRight: spacing.sm,
-  },
-  amountInput: {
-    minWidth: 26,
-    flexShrink: 1,
-    ...typography.displayAmount,
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-  },
-  amountCentComma: {
-    ...typography.displayAmount,
-    marginLeft: 1,
-  },
-  amountCentInput: {
-    width: 44,
-    ...typography.displayAmount,
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-  },
-  sectionBlock: {
-    marginBottom: spacing.lg,
-  },
-  sectionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xs,
-  },
-  fieldLabel: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginBottom: spacing.xs,
-  },
-  inlineActionGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  inlineAddButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 2,
-    paddingHorizontal: spacing.xs,
-  },
-  inlineSecondaryText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  inlineAddText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.brand.primary,
-  },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  dateButtonPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  dateButtonText: {
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingVertical: 2,
-  },
-  emptyNotice: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.brand.accent,
-    padding: spacing.md,
-  },
-  emptyNoticeText: {
-    ...typography.bodyCaption,
-    color: colors.text.primary,
-    textAlign: 'center',
-  },
-  accountChipDisabled: {
-    opacity: 0.4,
-  },
-  selectorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md - 2,
-  },
-  selectorIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#EDF2EF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectorTextBlock: {
-    flex: 1,
-  },
-  selectorTitle: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  selectorPlaceholder: {
-    fontWeight: '500',
-    color: colors.text.secondary,
-  },
-  selectorSubtitle: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  pickerBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  pickerSheet: {
-    maxHeight: '78%',
-    backgroundColor: colors.surface.card,
-    borderTopLeftRadius: radius.card + 4,
-    borderTopRightRadius: radius.card + 4,
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border.default,
-  },
-  pickerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  pickerTitleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flex: 1,
-  },
-  pickerBackBtn: {
-    padding: 4,
-  },
-  pickerTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-    flexShrink: 1,
-  },
-  pickerCloseBtn: {
-    padding: 4,
-  },
-  pickerGroupBlock: {
-    marginBottom: spacing.md,
-  },
-  pickerGroupTitle: {
-    ...typography.bodyCaption,
-    fontWeight: '700',
-    color: colors.text.secondary,
-    marginBottom: spacing.xs,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  pickerGroupCard: {
-    backgroundColor: colors.surface.background,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    overflow: 'hidden',
-  },
-  pickerAccountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  pickerAccountRowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  pickerAccountRowSelected: {
-    backgroundColor: '#EDF2EF',
-  },
-  pickerAccountInfo: {
-    flex: 1,
-  },
-  pickerAccountName: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  pickerAccountNote: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  pickerAccountBalance: {
-    ...typography.amountRow,
-    fontSize: 13,
-    color: colors.text.primary,
-  },
-  subPickerList: {
-    gap: spacing.xs,
-  },
-  subPickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface.background,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-  },
-  subPickerRowSelected: {
-    backgroundColor: '#EDF2EF',
-    borderColor: colors.brand.primary,
-  },
-  subPickerName: {
-    flex: 1,
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  categorySubCount: {
-    ...typography.bodyCaption,
-    fontSize: 10,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  categoryTile: {
-    width: '31.5%',
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-  },
-  categoryTileSelected: {
-    borderColor: colors.brand.primary,
-    backgroundColor: '#EDF2EF',
-  },
-  categoryIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  categoryIconCircleSelected: {
-    backgroundColor: colors.brand.primary,
-  },
-  categoryTileText: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    fontWeight: '500',
-    color: colors.text.primary,
-    textAlign: 'center',
-  },
-  categoryTileTextSelected: {
-    fontWeight: '700',
-    color: colors.brand.primary,
-  },
-  textInput: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  noteInput: {
-    minHeight: 80,
-  },
-  suggestionsBlock: {
-    marginTop: spacing.xs + 2,
-  },
-  suggestionsHint: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    color: colors.text.secondary,
-    marginBottom: 4,
-  },
-  suggestionsRow: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
-  },
-  suggestionChip: {
-    backgroundColor: colors.surface.subtle,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    maxWidth: 220,
-  },
-  suggestionChipPressed: {
-    backgroundColor: '#EDF2EF',
-    borderColor: colors.brand.primary,
-  },
-  suggestionChipText: {
-    ...typography.bodyCaption,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.brand.primary,
-  },
-  receiptActionRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  receiptPickBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs + 2,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  receiptPickText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.brand.primary,
-  },
-  receiptCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.sm,
-  },
-  receiptImageTap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  receiptThumbnail: {
-    width: 52,
-    height: 52,
-    borderRadius: 8,
-    backgroundColor: colors.surface.subtle,
-  },
-  receiptInfo: {
-    flex: 1,
-  },
-  receiptTitle: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.primary,
-  },
-  receiptSubtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  removeReceiptBtn: {
-    padding: spacing.sm,
-  },
-  previewBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.92)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.lg,
-  },
-  previewCloseBtn: {
-    position: 'absolute',
-    top: 48,
-    right: 20,
-    zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewImage: {
-    width: '100%',
-    height: '80%',
-  },
-  tagRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  mindfulChip: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  mindfulChipActive: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primary,
-  },
-  mindfulChipText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  mindfulChipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  errorText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    color: colors.semantic.expense,
-    marginTop: spacing.xs,
-  },
-  footer: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.default,
-    backgroundColor: colors.surface.card,
-  },
-  saveButton: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveButtonPressed: {
-    backgroundColor: colors.brand.primaryDark,
-  },
-  saveButtonDisabled: {
-    opacity: 0.65,
-  },
-  saveButtonText: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.onPrimary,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.surface.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border.default,
+      backgroundColor: theme.surface.card,
+    },
+    headerIconButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerIconPlaceholder: {
+      width: 36,
+      height: 36,
+    },
+    headerTitle: {
+      ...typography.screenTitle,
+      fontSize: 18,
+      color: theme.text.primary,
+    },
+    scrollContent: {
+      padding: spacing.lg,
+      paddingBottom: spacing['2xl'],
+    },
+    segmentedControl: {
+      flexDirection: 'row',
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      padding: 4,
+      marginBottom: spacing.lg,
+    },
+    segmentItem: {
+      flex: 1,
+      paddingVertical: spacing.sm + 2,
+      borderRadius: radius.input - 2,
+      alignItems: 'center',
+    },
+    segmentItemActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    segmentText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    segmentTextActive: {
+      color: theme.text.onPrimary,
+    },
+    amountCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    amountInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: spacing.xs,
+    },
+    currencyPrefix: {
+      fontSize: 22,
+      fontWeight: '700',
+      marginRight: spacing.sm,
+    },
+    amountInput: {
+      minWidth: 26,
+      flexShrink: 1,
+      ...typography.displayAmount,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
+    },
+    amountCentComma: {
+      ...typography.displayAmount,
+      marginLeft: 1,
+    },
+    amountCentInput: {
+      width: 44,
+      ...typography.displayAmount,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
+    },
+    sectionBlock: {
+      marginBottom: spacing.lg,
+    },
+    sectionLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.xs,
+    },
+    fieldLabel: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+      marginBottom: spacing.xs,
+    },
+    inlineActionGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    inlineAddButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 2,
+      paddingHorizontal: spacing.xs,
+    },
+    inlineSecondaryText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    inlineAddText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+    dateButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+    },
+    dateButtonPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    dateButtonText: {
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      paddingVertical: 2,
+    },
+    emptyNotice: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.brand.accent,
+      padding: spacing.md,
+    },
+    emptyNoticeText: {
+      ...typography.bodyCaption,
+      color: theme.text.primary,
+      textAlign: 'center',
+    },
+    accountChipDisabled: {
+      opacity: 0.4,
+    },
+    selectorCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md - 2,
+    },
+    selectorIconBadge: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: theme.brand.softBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectorTextBlock: {
+      flex: 1,
+    },
+    selectorTitle: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    selectorPlaceholder: {
+      fontWeight: '500',
+      color: theme.text.secondary,
+    },
+    selectorSubtitle: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    pickerBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
+      justifyContent: 'flex-end',
+    },
+    pickerSheet: {
+      maxHeight: '78%',
+      backgroundColor: theme.surface.card,
+      borderTopLeftRadius: radius.card + 4,
+      borderTopRightRadius: radius.card + 4,
+      padding: spacing.xl,
+      borderTopWidth: 1,
+      borderColor: theme.border.default,
+    },
+    pickerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.md,
+      gap: spacing.sm,
+    },
+    pickerTitleLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      flex: 1,
+    },
+    pickerBackBtn: {
+      padding: 4,
+    },
+    pickerTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+      flexShrink: 1,
+    },
+    pickerCloseBtn: {
+      padding: 4,
+    },
+    pickerGroupBlock: {
+      marginBottom: spacing.md,
+    },
+    pickerGroupTitle: {
+      ...typography.bodyCaption,
+      fontWeight: '700',
+      color: theme.text.secondary,
+      marginBottom: spacing.xs,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    pickerGroupCard: {
+      backgroundColor: theme.surface.background,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      overflow: 'hidden',
+    },
+    pickerAccountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+    },
+    pickerAccountRowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    pickerAccountRowSelected: {
+      backgroundColor: theme.brand.softBg,
+    },
+    pickerAccountInfo: {
+      flex: 1,
+    },
+    pickerAccountName: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    pickerAccountNote: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 1,
+    },
+    pickerAccountBalance: {
+      ...typography.amountRow,
+      fontSize: 13,
+      color: theme.text.primary,
+    },
+    subPickerList: {
+      gap: spacing.xs,
+    },
+    subPickerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: theme.surface.background,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+    },
+    subPickerRowSelected: {
+      backgroundColor: theme.brand.softBg,
+      borderColor: theme.brand.tint,
+    },
+    subPickerName: {
+      flex: 1,
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    categorySubCount: {
+      ...typography.bodyCaption,
+      fontSize: 10,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    categoryGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    categoryTile: {
+      width: '31.5%',
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.xs,
+      alignItems: 'center',
+    },
+    categoryTileSelected: {
+      borderColor: theme.brand.tint,
+      backgroundColor: theme.brand.softBg,
+    },
+    categoryIconCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.xs,
+    },
+    categoryIconCircleSelected: {
+      backgroundColor: theme.brand.primary,
+    },
+    categoryTileText: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.text.primary,
+      textAlign: 'center',
+    },
+    categoryTileTextSelected: {
+      fontWeight: '700',
+      color: theme.brand.tint,
+    },
+    textInput: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    noteInput: {
+      minHeight: 80,
+    },
+    suggestionsBlock: {
+      marginTop: spacing.xs + 2,
+    },
+    suggestionsHint: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      color: theme.text.secondary,
+      marginBottom: 4,
+    },
+    suggestionsRow: {
+      flexDirection: 'row',
+      gap: spacing.xs + 2,
+    },
+    suggestionChip: {
+      backgroundColor: theme.surface.subtle,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      maxWidth: 220,
+    },
+    suggestionChipPressed: {
+      backgroundColor: theme.brand.softBg,
+      borderColor: theme.brand.tint,
+    },
+    suggestionChipText: {
+      ...typography.bodyCaption,
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+    receiptActionRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    receiptPickBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs + 2,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.sm,
+    },
+    receiptPickText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+    receiptCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.sm,
+    },
+    receiptImageTap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    receiptThumbnail: {
+      width: 52,
+      height: 52,
+      borderRadius: 8,
+      backgroundColor: theme.surface.subtle,
+    },
+    receiptInfo: {
+      flex: 1,
+    },
+    receiptTitle: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    receiptSubtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    removeReceiptBtn: {
+      padding: spacing.sm,
+    },
+    previewBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.92)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: spacing.lg,
+    },
+    previewCloseBtn: {
+      position: 'absolute',
+      top: 48,
+      right: 20,
+      zIndex: 10,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    previewImage: {
+      width: '100%',
+      height: '80%',
+    },
+    tagRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    mindfulChip: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    mindfulChipActive: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    mindfulChipText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    mindfulChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    errorText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      color: theme.semantic.expense,
+      marginTop: spacing.xs,
+    },
+    footer: {
+      padding: spacing.lg,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.default,
+      backgroundColor: theme.surface.card,
+    },
+    saveButton: {
+      backgroundColor: theme.brand.primary,
+      borderRadius: radius.button,
+      paddingVertical: spacing.md + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    saveButtonPressed: {
+      backgroundColor: theme.brand.primaryDark,
+    },
+    saveButtonDisabled: {
+      opacity: 0.65,
+    },
+    saveButtonText: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
+    },
+  });

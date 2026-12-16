@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,14 +13,17 @@ import {
 } from 'react-native';
 import { Archive, RotateCcw, Trash2, X } from 'lucide-react-native';
 import { getAccountTransactionCount } from '../database/queries';
+import type { NalraDialogConfig } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { AccountWithGroup } from '../types/finance';
 import {
   formatIntegerCurrencyInput,
   parseSplitCurrencyInput,
   splitCurrencyAmount,
 } from '../utils/currency';
+import { NalraInlineDialog } from './NalraDialogModal';
 
 interface AccountFormModalProps {
   visible: boolean;
@@ -36,6 +38,8 @@ export function AccountFormModal({
   onClose,
   onCreated,
 }: AccountFormModalProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const accountGroups = useFinanceStore((s) => s.accountGroups);
   const addAccount = useFinanceStore((s) => s.addAccount);
   const editAccount = useFinanceStore((s) => s.editAccount);
@@ -55,6 +59,9 @@ export function AccountFormModal({
   const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [inlineDialog, setInlineDialog] = useState<NalraDialogConfig | null>(
+    null
+  );
 
   const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -182,10 +189,11 @@ export function AccountFormModal({
       return;
     }
 
-    Alert.alert(
-      'Arsipkan Aset?',
-      `Aset "${account.name}" akan dipindahkan ke bagian "Aset Diarsipkan" di bawah daftar aset dan tidak dihitung dalam Aset Bersih. Anda dapat memulihkannya kapan saja.`,
-      [
+    setInlineDialog({
+      title: 'Arsipkan Aset?',
+      message: `Aset "${account.name}" akan dipindahkan ke bagian "Aset Diarsipkan" di bawah daftar aset dan tidak dihitung dalam Aset Bersih. Anda dapat memulihkannya kapan saja.`,
+      tone: 'warning',
+      buttons: [
         { text: 'Batal', style: 'cancel' },
         {
           text: 'Arsipkan',
@@ -206,8 +214,8 @@ export function AccountFormModal({
             })();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const handlePermanentDelete = async () => {
@@ -227,29 +235,34 @@ export function AccountFormModal({
         ? `Aset "${account.name}" memiliki ${txCount} catatan transaksi. Menghapus permanen akan menghapus aset ini beserta seluruh transaksinya dan tidak dapat dikembalikan.`
         : `Hapus aset "${account.name}" secara permanen? Tindakan ini tidak dapat dibatalkan.`;
 
-    Alert.alert('Hapus Permanen Aset?', detail, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus Permanen',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            setIsSaving(true);
-            try {
-              await removeAccountPermanently(account.id);
-              onClose();
-            } catch (error) {
-              setErrorMsg(
-                error instanceof Error
-                  ? error.message
-                  : 'Gagal menghapus aset.'
-              );
-              setIsSaving(false);
-            }
-          })();
+    setInlineDialog({
+      title: 'Hapus Permanen Aset?',
+      message: detail,
+      tone: 'danger',
+      buttons: [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus Permanen',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setIsSaving(true);
+              try {
+                await removeAccountPermanently(account.id);
+                onClose();
+              } catch (error) {
+                setErrorMsg(
+                  error instanceof Error
+                    ? error.message
+                    : 'Gagal menghapus aset.'
+                );
+                setIsSaving(false);
+              }
+            })();
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   const selectedGroup = accountGroups.find((g) => g.id === selectedGroupId);
@@ -274,7 +287,7 @@ export function AccountFormModal({
             <Pressable onPress={onClose} hitSlop={10} style={styles.iconBtn}>
               <X
                 size={20}
-                color={colors.text.secondary}
+                color={theme.text.secondary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -316,7 +329,7 @@ export function AccountFormModal({
               value={name}
               onChangeText={setName}
               placeholder="Contoh: Uang Tunai, BCA, GoPay, Bibit"
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={theme.text.secondary}
               style={styles.input}
               autoFocus={!isEditing}
             />
@@ -350,7 +363,7 @@ export function AccountFormModal({
               <Text
                 style={[
                   styles.currencyPrefix,
-                  isNegative && { color: colors.semantic.expense },
+                  isNegative && { color: theme.semantic.expense },
                 ]}
               >
                 {isNegative ? '-Rp' : 'Rp'}
@@ -360,17 +373,17 @@ export function AccountFormModal({
                 value={balanceText}
                 onChangeText={handleBalanceChange}
                 placeholder="0"
-                placeholderTextColor={colors.text.secondary}
+                placeholderTextColor={theme.text.secondary}
                 keyboardType="decimal-pad"
                 style={[
                   styles.amountInput,
-                  isNegative && { color: colors.semantic.expense },
+                  isNegative && { color: theme.semantic.expense },
                 ]}
               />
               <Text
                 style={[
                   styles.centComma,
-                  isNegative && { color: colors.semantic.expense },
+                  isNegative && { color: theme.semantic.expense },
                 ]}
               >
                 ,
@@ -381,13 +394,13 @@ export function AccountFormModal({
                 onChangeText={handleCentChange}
                 onBlur={handleCentBlur}
                 placeholder="00"
-                placeholderTextColor={colors.text.secondary}
+                placeholderTextColor={theme.text.secondary}
                 keyboardType="number-pad"
                 maxLength={2}
                 selectTextOnFocus
                 style={[
                   styles.centInput,
-                  isNegative && { color: colors.semantic.expense },
+                  isNegative && { color: theme.semantic.expense },
                 ]}
               />
             </Pressable>
@@ -402,7 +415,7 @@ export function AccountFormModal({
               value={note}
               onChangeText={setNote}
               placeholder="Contoh: No. rek 123456, rekening gaji, atau dana darurat"
-              placeholderTextColor={colors.text.secondary}
+              placeholderTextColor={theme.text.secondary}
               style={styles.input}
             />
 
@@ -418,7 +431,7 @@ export function AccountFormModal({
               ]}
             >
               {isSaving ? (
-                <ActivityIndicator color={colors.text.onPrimary} />
+                <ActivityIndicator color={theme.text.onPrimary} />
               ) : (
                 <Text style={styles.saveButtonText}>
                   {isEditing ? 'Simpan Perubahan' : 'Simpan Aset'}
@@ -439,20 +452,20 @@ export function AccountFormModal({
                   {isArchived ? (
                     <RotateCcw
                       size={16}
-                      color={colors.brand.primary}
+                      color={theme.brand.tint}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   ) : (
                     <Archive
                       size={16}
-                      color={colors.text.secondary}
+                      color={theme.text.secondary}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   )}
                   <Text
                     style={[
                       styles.secondaryBtnText,
-                      isArchived && { color: colors.brand.primary },
+                      isArchived && { color: theme.brand.tint },
                     ]}
                   >
                     {isArchived ? 'Pulihkan Aset' : 'Arsipkan'}
@@ -470,7 +483,7 @@ export function AccountFormModal({
                 >
                   <Trash2
                     size={16}
-                    color={colors.semantic.expense}
+                    color={theme.semantic.expense}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                   <Text style={styles.deleteBtnText}>Hapus Permanen</Text>
@@ -480,207 +493,213 @@ export function AccountFormModal({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      <NalraInlineDialog
+        config={inlineDialog}
+        onDismiss={() => setInlineDialog(null)}
+      />
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    maxHeight: '90%',
-    backgroundColor: colors.surface.card,
-    borderTopLeftRadius: radius.card + 4,
-    borderTopRightRadius: radius.card + 4,
-    padding: spacing.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border.default,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    ...typography.screenTitle,
-    color: colors.text.primary,
-  },
-  label: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-    marginBottom: spacing.xs,
-    marginTop: spacing.md,
-  },
-  balanceHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  signToggle: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: '#E8F3EE',
-  },
-  signToggleNegative: {
-    backgroundColor: '#F9ECEA',
-  },
-  signToggleText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.semantic.income,
-  },
-  signToggleTextNegative: {
-    color: colors.semantic.expense,
-  },
-  groupRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  groupChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.subtle,
-  },
-  groupChipActive: {
-    backgroundColor: colors.brand.primary,
-  },
-  groupChipText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  groupChipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  input: {
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  amountInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface.subtle,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-  },
-  currencyPrefix: {
-    ...typography.bodyTitle,
-    fontWeight: '700',
-    color: colors.text.secondary,
-    marginRight: spacing.sm,
-  },
-  amountInput: {
-    minWidth: 20,
-    flexShrink: 1,
-    paddingVertical: spacing.md,
-    paddingHorizontal: 0,
-    ...typography.amountRow,
-    color: colors.text.primary,
-  },
-  centComma: {
-    ...typography.amountRow,
-    color: colors.text.secondary,
-    marginLeft: 1,
-  },
-  centInput: {
-    width: 30,
-    paddingVertical: spacing.md,
-    paddingHorizontal: 0,
-    ...typography.amountRow,
-    color: colors.text.secondary,
-  },
-  helperText: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: spacing.xs,
-  },
-  errorText: {
-    ...typography.bodyCaption,
-    color: colors.semantic.expense,
-    marginTop: spacing.sm,
-  },
-  saveButton: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xl,
-  },
-  saveButtonPressed: {
-    backgroundColor: colors.brand.primaryDark,
-  },
-  saveButtonDisabled: {
-    opacity: 0.65,
-  },
-  saveButtonText: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.onPrimary,
-  },
-  secondaryActionsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing.md,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    backgroundColor: colors.surface.background,
-  },
-  secondaryBtnPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  secondaryBtnText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  deleteBtn: {
-    borderColor: '#E9C5C1',
-    backgroundColor: '#FDF6F5',
-  },
-  deleteBtnPressed: {
-    backgroundColor: '#F9ECEA',
-  },
-  deleteBtnText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.semantic.expense,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      maxHeight: '90%',
+      backgroundColor: theme.surface.card,
+      borderTopLeftRadius: radius.card + 4,
+      borderTopRightRadius: radius.card + 4,
+      padding: spacing.xl,
+      borderTopWidth: 1,
+      borderColor: theme.border.default,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: spacing.md,
+    },
+    iconBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      ...typography.screenTitle,
+      color: theme.text.primary,
+    },
+    label: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+      marginBottom: spacing.xs,
+      marginTop: spacing.md,
+    },
+    balanceHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: spacing.md,
+      marginBottom: spacing.xs,
+    },
+    signToggle: {
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+      backgroundColor: theme.semantic.incomeBg,
+    },
+    signToggleNegative: {
+      backgroundColor: theme.semantic.expenseBg,
+    },
+    signToggleText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.semantic.income,
+    },
+    signToggleTextNegative: {
+      color: theme.semantic.expense,
+    },
+    groupRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      paddingBottom: spacing.xs,
+    },
+    groupChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.subtle,
+    },
+    groupChipActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    groupChipText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    groupChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    input: {
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    amountInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+    },
+    currencyPrefix: {
+      ...typography.bodyTitle,
+      fontWeight: '700',
+      color: theme.text.secondary,
+      marginRight: spacing.sm,
+    },
+    amountInput: {
+      minWidth: 20,
+      flexShrink: 1,
+      paddingVertical: spacing.md,
+      paddingHorizontal: 0,
+      ...typography.amountRow,
+      color: theme.text.primary,
+    },
+    centComma: {
+      ...typography.amountRow,
+      color: theme.text.secondary,
+      marginLeft: 1,
+    },
+    centInput: {
+      width: 30,
+      paddingVertical: spacing.md,
+      paddingHorizontal: 0,
+      ...typography.amountRow,
+      color: theme.text.secondary,
+    },
+    helperText: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: spacing.xs,
+    },
+    errorText: {
+      ...typography.bodyCaption,
+      color: theme.semantic.expense,
+      marginTop: spacing.sm,
+    },
+    saveButton: {
+      backgroundColor: theme.brand.primary,
+      borderRadius: radius.button,
+      paddingVertical: spacing.md + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.xl,
+    },
+    saveButtonPressed: {
+      backgroundColor: theme.brand.primaryDark,
+    },
+    saveButtonDisabled: {
+      opacity: 0.65,
+    },
+    saveButtonText: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
+    },
+    secondaryActionsRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+      marginBottom: spacing.xs,
+    },
+    secondaryBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: spacing.md,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      backgroundColor: theme.surface.background,
+    },
+    secondaryBtnPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    secondaryBtnText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    deleteBtn: {
+      borderColor: theme.semantic.expenseBorder,
+      backgroundColor: theme.semantic.expenseBg,
+    },
+    deleteBtnPressed: {
+      opacity: 0.85,
+    },
+    deleteBtnText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.semantic.expense,
+    },
+  });

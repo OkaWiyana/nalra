@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,7 +7,8 @@ import {
   View,
 } from 'react-native';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import {
   formatMonthYear,
   getCalendarGridDays,
@@ -30,6 +31,8 @@ export function DatePickerModal({
   onSelect,
   onClose,
 }: DatePickerModalProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [displayMonth, setDisplayMonth] = useState(() =>
     selectedDateStr.slice(0, 7)
   );
@@ -67,7 +70,7 @@ export function DatePickerModal({
             >
               <X
                 size={20}
-                color={colors.text.secondary}
+                color={theme.text.secondary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -123,7 +126,7 @@ export function DatePickerModal({
             >
               <ChevronLeft
                 size={20}
-                color={colors.text.primary}
+                color={theme.text.primary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -135,7 +138,7 @@ export function DatePickerModal({
             >
               <ChevronRight
                 size={20}
-                color={colors.text.primary}
+                color={theme.text.primary}
                 strokeWidth={layout.iconStrokeWidth}
               />
             </Pressable>
@@ -187,120 +190,121 @@ export function DatePickerModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 28, 25, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.lg,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  headerTitle: {
-    ...typography.screenTitle,
-    fontSize: 18,
-    color: colors.text.primary,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  quickChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface.subtle,
-  },
-  quickChipActive: {
-    backgroundColor: colors.brand.primary,
-  },
-  quickChipText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  quickChipTextActive: {
-    color: colors.text.onPrimary,
-  },
-  monthBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.xs,
-  },
-  monthNavButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthTitle: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  weekdayRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.xs,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  dayCellWrapper: {
-    width: '14.2857%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  weekdayText: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  dayCell: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayCellSelected: {
-    backgroundColor: colors.brand.primary,
-  },
-  dayCellToday: {
-    borderWidth: 1.5,
-    borderColor: colors.brand.accent,
-  },
-  dayText: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.primary,
-  },
-  dayTextMuted: {
-    color: colors.border.default,
-  },
-  dayTextSelected: {
-    color: colors.text.onPrimary,
-    fontWeight: '700',
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(20, 28, 25, 0.55)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: spacing.lg,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 380,
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: spacing.md,
+    },
+    headerTitle: {
+      ...typography.screenTitle,
+      fontSize: 18,
+      color: theme.text.primary,
+    },
+    quickRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginBottom: spacing.md,
+    },
+    quickChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.subtle,
+    },
+    quickChipActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    quickChipText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    quickChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    monthBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.md,
+      paddingHorizontal: spacing.xs,
+    },
+    monthNavButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    monthTitle: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    weekdayRow: {
+      flexDirection: 'row',
+      marginBottom: spacing.xs,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+    dayCellWrapper: {
+      width: '14.2857%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.xs,
+    },
+    weekdayText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    dayCell: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dayCellSelected: {
+      backgroundColor: theme.brand.primary,
+    },
+    dayCellToday: {
+      borderWidth: 1.5,
+      borderColor: theme.brand.accent,
+    },
+    dayText: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+    },
+    dayTextMuted: {
+      color: theme.border.default,
+    },
+    dayTextSelected: {
+      color: theme.text.onPrimary,
+      fontWeight: '700',
+    },
+  });

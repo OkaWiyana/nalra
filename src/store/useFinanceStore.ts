@@ -13,8 +13,10 @@ import {
   getAccountGroups,
   getAccounts,
   getCategories,
+  getThemeMode,
   getTransactionsByMonth,
   getUseSubCategories,
+  setThemeModeSetting,
   setUseSubCategoriesSetting,
   updateAccount,
   updateCategory,
@@ -30,6 +32,7 @@ import type {
   CategoryInput,
   CategoryUpdateInput,
   MonthlySummary,
+  ThemeMode,
   TransactionInput,
   TransactionWithDetails,
 } from '../types/finance';
@@ -45,6 +48,7 @@ export interface FinanceState {
   archivedAccounts: AccountWithGroup[];
   categories: Category[];
   useSubCategories: boolean;
+  themeMode: ThemeMode;
   transactions: TransactionWithDetails[];
   monthlySummary: MonthlySummary;
   balanceSummary: BalanceSummary;
@@ -62,6 +66,7 @@ export interface FinanceState {
   editCategory: (id: number, input: CategoryUpdateInput) => Promise<void>;
   removeCategory: (id: number) => Promise<void>;
   setUseSubCategories: (enabled: boolean) => Promise<void>;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
   addTransaction: (input: TransactionInput) => Promise<number>;
   editTransaction: (id: number, input: TransactionInput) => Promise<void>;
   removeTransaction: (id: number) => Promise<void>;
@@ -103,6 +108,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   archivedAccounts: [],
   categories: [],
   useSubCategories: false,
+  themeMode: 'system',
   transactions: [],
   monthlySummary: INITIAL_MONTHLY_SUMMARY,
   balanceSummary: INITIAL_BALANCE_SUMMARY,
@@ -282,6 +288,15 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     }
   },
 
+  setThemeMode: async (mode) => {
+    set({ themeMode: mode, error: null });
+    try {
+      await setThemeModeSetting(mode);
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+    }
+  },
+
   addTransaction: async (input) => {
     set({ error: null });
     try {
@@ -341,6 +356,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
       const archivedAccounts = allAccounts.filter((a) => a.is_archived !== 0);
       const categories = await getCategories(undefined, false, db);
       const useSubCategories = await getUseSubCategories(db);
+      const themeMode = await getThemeMode(db);
       const transactions = await getTransactionsByMonth(targetMonth, db);
 
       set({
@@ -351,6 +367,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
         archivedAccounts,
         categories,
         useSubCategories,
+        themeMode,
         transactions,
         monthlySummary: calculateMonthlySummary(transactions),
         balanceSummary: calculateBalanceSummary(activeAccounts),

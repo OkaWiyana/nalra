@@ -20,7 +20,8 @@ import {
   getYearlyMonthlyBreakdown,
 } from '../database/queries';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type {
   MonthlyBreakdownItem,
   WeeklyBreakdownItem,
@@ -37,6 +38,8 @@ export function YearlySummaryView({
   year,
   onOpenMonthInDaily,
 }: YearlySummaryViewProps) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const storeTransactions = useFinanceStore((s) => s.transactions);
 
   const [monthsData, setMonthsData] = useState<MonthlyBreakdownItem[]>([]);
@@ -140,13 +143,13 @@ export function YearlySummaryView({
                 {isSurplus ? (
                   <TrendingUp
                     size={14}
-                    color={colors.semantic.income}
+                    color={theme.semantic.income}
                     strokeWidth={2.2}
                   />
                 ) : (
                   <TrendingDown
                     size={14}
-                    color={colors.semantic.expense}
+                    color={theme.semantic.expense}
                     strokeWidth={2.2}
                   />
                 )}
@@ -155,8 +158,8 @@ export function YearlySummaryView({
                     styles.statusText,
                     {
                       color: isSurplus
-                        ? colors.semantic.income
-                        : colors.semantic.expense,
+                        ? theme.semantic.income
+                        : theme.semantic.expense,
                     },
                   ]}
                 >
@@ -170,7 +173,7 @@ export function YearlySummaryView({
             <View style={styles.closingRow}>
               <Text style={styles.closingLabel}>Total Uang Masuk</Text>
               <Text
-                style={[styles.closingVal, { color: colors.semantic.income }]}
+                style={[styles.closingVal, { color: theme.semantic.income }]}
               >
                 {formatIDR(yearTotals.totalIncome, { showSign: true })}
               </Text>
@@ -178,7 +181,7 @@ export function YearlySummaryView({
             <View style={styles.closingRow}>
               <Text style={styles.closingLabel}>Total Uang Keluar</Text>
               <Text
-                style={[styles.closingVal, { color: colors.semantic.expense }]}
+                style={[styles.closingVal, { color: theme.semantic.expense }]}
               >
                 -{formatIDR(yearTotals.totalExpense)}
               </Text>
@@ -191,8 +194,8 @@ export function YearlySummaryView({
                   {
                     color:
                       yearTotals.netCashflow >= 0
-                        ? colors.semantic.income
-                        : colors.semantic.expense,
+                        ? theme.semantic.income
+                        : theme.semantic.expense,
                   },
                 ]}
               >
@@ -228,7 +231,7 @@ export function YearlySummaryView({
   if (isLoading) {
     return (
       <View style={styles.loadingBox}>
-        <ActivityIndicator size="large" color={colors.brand.primary} />
+        <ActivityIndicator size="large" color={theme.brand.tint} />
       </View>
     );
   }
@@ -263,13 +266,13 @@ export function YearlySummaryView({
                 {isExpanded ? (
                   <ChevronUp
                     size={16}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 ) : (
                   <ChevronDown
                     size={16}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 )}
@@ -282,7 +285,7 @@ export function YearlySummaryView({
                     style={[
                       styles.colVal,
                       hasData && item.totalIncome > 0
-                        ? { color: colors.semantic.income }
+                        ? { color: theme.semantic.income }
                         : styles.mutedVal,
                     ]}
                     numberOfLines={1}
@@ -298,7 +301,7 @@ export function YearlySummaryView({
                     style={[
                       styles.colVal,
                       hasData && item.totalExpense > 0
-                        ? { color: colors.semantic.expense }
+                        ? { color: theme.semantic.expense }
                         : styles.mutedVal,
                     ]}
                     numberOfLines={1}
@@ -316,8 +319,8 @@ export function YearlySummaryView({
                       !hasData
                         ? styles.mutedVal
                         : item.netCashflow >= 0
-                          ? { color: colors.semantic.income }
-                          : { color: colors.semantic.expense },
+                          ? { color: theme.semantic.income }
+                          : { color: theme.semantic.expense },
                     ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit
@@ -360,7 +363,7 @@ export function YearlySummaryView({
                   </Text>
                   <ArrowRight
                     size={15}
-                    color={colors.brand.primary}
+                    color={theme.brand.tint}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </Pressable>
@@ -373,230 +376,231 @@ export function YearlySummaryView({
   );
 }
 
-const styles = StyleSheet.create({
-  loadingBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: 96,
-  },
-  headerBlock: {
-    marginBottom: spacing.xs,
-  },
-  closingCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  closingTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  closingTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-  },
-  closingSubtitle: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-  },
-  statusSurplus: {
-    backgroundColor: '#E8F3EE',
-  },
-  statusDeficit: {
-    backgroundColor: '#F9ECEA',
-  },
-  statusText: {
-    ...typography.bodyCaption,
-    fontWeight: '700',
-  },
-  closingRows: {
-    gap: spacing.xs + 2,
-  },
-  closingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  closingLabel: {
-    ...typography.bodyTitle,
-    fontSize: 14,
-    color: colors.text.secondary,
-  },
-  closingVal: {
-    ...typography.amountRow,
-    fontSize: 14,
-  },
-  closingNetRow: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.default,
-  },
-  closingNetLabel: {
-    ...typography.bodyTitle,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  closingNetVal: {
-    ...typography.amountRow,
-    fontSize: 16,
-  },
-  insightBox: {
-    marginTop: spacing.md,
-    backgroundColor: colors.surface.background,
-    borderRadius: radius.input,
-    padding: spacing.md,
-  },
-  insightText: {
-    ...typography.bodyCaption,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: colors.text.secondary,
-  },
-  insightBold: {
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    color: colors.text.primary,
-  },
-  listHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingHorizontal: 2,
-  },
-  listSectionTitle: {
-    ...typography.sectionHeader,
-    color: colors.text.primary,
-  },
-  listHint: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-  },
-  monthCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    marginBottom: spacing.sm,
-    overflow: 'hidden',
-  },
-  monthHeader: {
-    padding: spacing.md,
-  },
-  monthHeaderPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  monthTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xs + 2,
-  },
-  monthName: {
-    ...typography.bodyTitle,
-    fontWeight: '700',
-    color: colors.text.primary,
-  },
-  monthColumns: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  monthCol: {
-    flex: 1,
-  },
-  monthColRight: {
-    flex: 1,
-    alignItems: 'flex-end',
-  },
-  colLabel: {
-    ...typography.bodyCaption,
-    fontSize: 11,
-    color: colors.text.secondary,
-  },
-  colVal: {
-    ...typography.amountRow,
-    fontSize: 13,
-    marginTop: 1,
-  },
-  mutedVal: {
-    color: colors.text.secondary,
-  },
-  weeklyContainer: {
-    backgroundColor: colors.surface.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.default,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  weekRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 5,
-  },
-  weekLabel: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-  },
-  weekAmounts: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  weekIncome: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.income,
-  },
-  weekExpense: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.semantic.expense,
-  },
-  weekEmpty: {
-    ...typography.bodyCaption,
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-  },
-  openDailyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: spacing.xs,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border.default,
-  },
-  openDailyBtnText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.brand.primary,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    loadingBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    listContent: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: 96,
+    },
+    headerBlock: {
+      marginBottom: spacing.xs,
+    },
+    closingCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    closingTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      marginBottom: spacing.md,
+    },
+    closingTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+    },
+    closingSubtitle: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: 4,
+    },
+    statusSurplus: {
+      backgroundColor: theme.semantic.incomeBg,
+    },
+    statusDeficit: {
+      backgroundColor: theme.semantic.expenseBg,
+    },
+    statusText: {
+      ...typography.bodyCaption,
+      fontWeight: '700',
+    },
+    closingRows: {
+      gap: spacing.xs + 2,
+    },
+    closingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    closingLabel: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      color: theme.text.secondary,
+    },
+    closingVal: {
+      ...typography.amountRow,
+      fontSize: 14,
+    },
+    closingNetRow: {
+      marginTop: spacing.xs,
+      paddingTop: spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.default,
+    },
+    closingNetLabel: {
+      ...typography.bodyTitle,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    closingNetVal: {
+      ...typography.amountRow,
+      fontSize: 16,
+    },
+    insightBox: {
+      marginTop: spacing.md,
+      backgroundColor: theme.surface.background,
+      borderRadius: radius.input,
+      padding: spacing.md,
+    },
+    insightText: {
+      ...typography.bodyCaption,
+      fontSize: 12.5,
+      lineHeight: 18,
+      color: theme.text.secondary,
+    },
+    insightBold: {
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+    },
+    listHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+      paddingHorizontal: 2,
+    },
+    listSectionTitle: {
+      ...typography.sectionHeader,
+      color: theme.text.primary,
+    },
+    listHint: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+    },
+    monthCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      marginBottom: spacing.sm,
+      overflow: 'hidden',
+    },
+    monthHeader: {
+      padding: spacing.md,
+    },
+    monthHeaderPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    monthTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.xs + 2,
+    },
+    monthName: {
+      ...typography.bodyTitle,
+      fontWeight: '700',
+      color: theme.text.primary,
+    },
+    monthColumns: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    monthCol: {
+      flex: 1,
+    },
+    monthColRight: {
+      flex: 1,
+      alignItems: 'flex-end',
+    },
+    colLabel: {
+      ...typography.bodyCaption,
+      fontSize: 11,
+      color: theme.text.secondary,
+    },
+    colVal: {
+      ...typography.amountRow,
+      fontSize: 13,
+      marginTop: 1,
+    },
+    mutedVal: {
+      color: theme.text.secondary,
+    },
+    weeklyContainer: {
+      backgroundColor: theme.surface.background,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.default,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    weekRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 5,
+    },
+    weekLabel: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+    },
+    weekAmounts: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    weekIncome: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.income,
+    },
+    weekExpense: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.semantic.expense,
+    },
+    weekEmpty: {
+      ...typography.bodyCaption,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+    },
+    openDailyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      marginTop: spacing.xs,
+      paddingVertical: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border.default,
+    },
+    openDailyBtnText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+  });

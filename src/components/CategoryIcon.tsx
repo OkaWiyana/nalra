@@ -155,6 +155,7 @@ import {
   type LucideProps,
 } from 'lucide-react-native';
 import { layout } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 
 const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   Activity,
@@ -650,13 +651,14 @@ interface CategoryIconProps {
 export function CategoryIcon({
   name,
   size = 18,
-  color = '#1C2622',
+  color,
 }: CategoryIconProps) {
+  const theme = useTheme();
   const IconComponent = (name && ICON_MAP[name]) || Tag;
   return (
     <IconComponent
       size={size}
-      color={color}
+      color={color ?? theme.text.primary}
       strokeWidth={layout.iconStrokeWidth}
     />
   );

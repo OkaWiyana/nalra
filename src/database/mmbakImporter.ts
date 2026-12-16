@@ -210,6 +210,16 @@ async function stageBackupToTempFile(
     await sourceFile.copy(tempFile);
     return;
   } catch (copyError) {
+    try {
+      const response = await fetch(sourceUri);
+      const buffer = await response.arrayBuffer();
+      tempFile.create({ overwrite: true });
+      await tempFile.write(new Uint8Array(buffer));
+      return;
+    } catch {
+      // Lanjutkan ke fallback SQLite backup jika URI file:// bisa dibuka langsung
+    }
+
     if (!sourceUri.startsWith('file://')) {
       throw copyError;
     }

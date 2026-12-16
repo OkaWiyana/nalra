@@ -65,3 +65,12 @@ nalra/
    - `transactions`: `id` (PK), `external_uid` (TEXT UNIQUE nullable), `type` (`expense` | `income` | `transfer`), `account_id` (FK), `to_account_id` (FK nullable), `category_id` (FK nullable), `amount`, `title`, `note`, `mindful_tag` (`need` | `want` | null), `date_str` (`YYYY-MM-DD`), `timestamp` (INTEGER epoch ms), `created_at` (INTEGER).
 4. **Kepatuhan Skill Impor:** Saat membuat atau memodifikasi fitur impor `.mmbak`, wajib membaca dan mengikuti aturan di `.agents/skills/mmbak-importer/SKILL.md`.
 5. **Performa UI:** Gunakan `FlatList` atau `SectionList` untuk daftar transaksi, gunakan `fontVariant: ['tabular-nums']` pada semua teks nominal, dan hindari inline style yang berulang jika bisa memakai `StyleSheet.create`.
+
+----
+## 5. Aturan penamaan version
+setiap melakukan update selalu perbaharui versionnya dan infokan ke saya versionnya versi berapa sekarang, lalu update apakah itu termasuk major, minor atau patch selalu gunakan aturan dibawah ini:
+Aturan penamaan versi aplikasi yang paling umum digunakan adalah Semantic Versioning dengan format MAJOR.MINOR.PATCH. ⁠
+
+MAJOR — bertambah saat ada perubahan besar yang tidak kompatibel dengan versi sebelumnya. ⁠
+MINOR — bertambah saat ada fitur baru yang tetap backward-compatible. ⁠
+PATCH — bertambah saat hanya ada perbaikan bug tanpa mengubah fitur

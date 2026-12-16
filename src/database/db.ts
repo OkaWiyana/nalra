@@ -173,7 +173,58 @@ const MIGRATIONS: readonly Migration[] = [
       }
     },
   },
+  {
+    version: 6,
+    up: async (db) => {
+      await ensureAllExternalUids(db);
+    },
+  },
 ];
+
+const DEVICE_INSTALL_ID_KEY = 'device_install_id';
+
+function createRandomInstallId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/**
+ * Memastikan seluruh baris data lokal memiliki `external_uid` yang stabil & unik per perangkat
+ * agar proses gabung/sinkron cadangan antar-HP tidak menimbulkan duplikasi atau tabrakan ID.
+ */
+export async function ensureAllExternalUids(
+  db: SQLite.SQLiteDatabase
+): Promise<void> {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_settings WHERE key = ?;',
+    DEVICE_INSTALL_ID_KEY
+  );
+  let deviceId = row?.value?.trim() || '';
+  if (!deviceId) {
+    deviceId = createRandomInstallId();
+    await db.runAsync(
+      `INSERT INTO app_settings (key, value)
+       VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+      DEVICE_INSTALL_ID_KEY,
+      deviceId
+    );
+  }
+
+  const safePrefix = deviceId.replace(/[^a-zA-Z0-9_-]/g, '');
+  await db.execAsync(`
+    UPDATE account_groups SET external_uid = 'nalra:${safePrefix}:grp:' || id WHERE external_uid IS NULL OR TRIM(external_uid) = '';
+    UPDATE accounts SET external_uid = 'nalra:${safePrefix}:acc:' || id WHERE external_uid IS NULL OR TRIM(external_uid) = '';
+    UPDATE categories SET external_uid = 'nalra:${safePrefix}:cat:' || id WHERE external_uid IS NULL OR TRIM(external_uid) = '';
+    UPDATE transactions SET external_uid = 'nalra:${safePrefix}:tx:' || id WHERE external_uid IS NULL OR TRIM(external_uid) = '';
+  `);
+}
 
 const DEFAULT_ACCOUNT_GROUPS: readonly SeedAccountGroup[] = [
   { name: 'Tunai', type: 'asset', order_seq: 1, external_uid: 'nalra:seed:group:tunai' },

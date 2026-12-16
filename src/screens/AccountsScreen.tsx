@@ -9,6 +9,8 @@ import {
   type SectionListData,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Archive,
   ChevronDown,
@@ -18,10 +20,14 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { AccountFormModal } from '../components/AccountFormModal';
+import type { RootStackParamList } from '../navigation/types';
 import { useFinanceStore } from '../store/useFinanceStore';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
 import type { AccountGroup, AccountWithGroup } from '../types/finance';
 import { formatIDR, roundCurrency } from '../utils/currency';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 interface AccountGroupSection {
   group: AccountGroup;
@@ -30,6 +36,9 @@ interface AccountGroupSection {
 }
 
 export function AccountsScreen() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const navigation = useNavigation<NavigationProp>();
   const accountGroups = useFinanceStore((s) => s.accountGroups);
   const accounts = useFinanceStore((s) => s.accounts);
   const archivedAccounts = useFinanceStore((s) => s.archivedAccounts);
@@ -69,6 +78,10 @@ export function AccountsScreen() {
     setIsModalOpen(true);
   };
 
+  const handleOpenDetail = (account: AccountWithGroup) => {
+    navigation.navigate('AccountDetail', { accountId: account.id });
+  };
+
   const handleOpenEdit = (account: AccountWithGroup) => {
     setEditingAccount(account);
     setIsModalOpen(true);
@@ -84,7 +97,7 @@ export function AccountsScreen() {
       <Text
         style={[
           styles.groupSubtotal,
-          section.subtotal < 0 && { color: colors.semantic.expense },
+          section.subtotal < 0 && { color: theme.semantic.expense },
         ]}
       >
         {formatIDR(section.subtotal)}
@@ -106,7 +119,7 @@ export function AccountsScreen() {
           <View style={styles.archivedLeft}>
             <Archive
               size={16}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
             <Text style={styles.archivedToggleText}>
@@ -116,13 +129,13 @@ export function AccountsScreen() {
           {showArchived ? (
             <ChevronUp
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           ) : (
             <ChevronDown
               size={18}
-              color={colors.text.secondary}
+              color={theme.text.secondary}
               strokeWidth={layout.iconStrokeWidth}
             />
           )}
@@ -133,7 +146,8 @@ export function AccountsScreen() {
             {archivedAccounts.map((acc, index) => (
               <Pressable
                 key={acc.id}
-                onPress={() => handleOpenEdit(acc)}
+                onPress={() => handleOpenDetail(acc)}
+                onLongPress={() => handleOpenEdit(acc)}
                 style={({ pressed }) => [
                   styles.accountRow,
                   index < archivedAccounts.length - 1 && styles.accountRowBorder,
@@ -143,7 +157,7 @@ export function AccountsScreen() {
                 <View style={styles.accountInfo}>
                   <Text style={styles.archivedName}>{acc.name}</Text>
                   <Text style={styles.accountNote}>
-                    {acc.group_name} • Ketuk untuk pulihkan atau hapus
+                    {acc.group_name} • Ketuk untuk lihat laporan • Tahan untuk edit
                   </Text>
                 </View>
 
@@ -153,7 +167,7 @@ export function AccountsScreen() {
                   </Text>
                   <ChevronRight
                     size={16}
-                    color={colors.text.secondary}
+                    color={theme.text.secondary}
                     strokeWidth={layout.iconStrokeWidth}
                   />
                 </View>
@@ -192,7 +206,7 @@ export function AccountsScreen() {
             <View style={styles.subSummaryCol}>
               <Text style={styles.subSummaryLabel}>Total Aset</Text>
               <Text
-                style={[styles.subSummaryVal, { color: colors.semantic.income }]}
+                style={[styles.subSummaryVal, { color: theme.semantic.income }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -203,7 +217,7 @@ export function AccountsScreen() {
             <View style={styles.subSummaryCol}>
               <Text style={styles.subSummaryLabel}>Total Utang</Text>
               <Text
-                style={[styles.subSummaryVal, { color: colors.semantic.expense }]}
+                style={[styles.subSummaryVal, { color: theme.semantic.expense }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -241,7 +255,8 @@ export function AccountsScreen() {
                 ]}
               >
                 <Pressable
-                  onPress={() => handleOpenEdit(item)}
+                  onPress={() => handleOpenDetail(item)}
+                  onLongPress={() => handleOpenEdit(item)}
                   style={({ pressed }) => [
                     styles.accountRow,
                     !isLast && styles.accountRowBorder,
@@ -261,14 +276,14 @@ export function AccountsScreen() {
                     <Text
                       style={[
                         styles.accountBalance,
-                        item.balance < 0 && { color: colors.semantic.expense },
+                        item.balance < 0 && { color: theme.semantic.expense },
                       ]}
                     >
                       {formatIDR(item.balance)}
                     </Text>
                     <ChevronRight
                       size={16}
-                      color={colors.text.secondary}
+                      color={theme.text.secondary}
                       strokeWidth={layout.iconStrokeWidth}
                     />
                   </View>
@@ -281,7 +296,7 @@ export function AccountsScreen() {
               <View style={styles.emptyIcon}>
                 <Wallet
                   size={26}
-                  color={colors.brand.primary}
+                  color={theme.brand.tint}
                   strokeWidth={layout.iconStrokeWidth}
                 />
               </View>
@@ -306,246 +321,247 @@ export function AccountsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.brand.primary,
-  },
-  topHeader: {
-    backgroundColor: colors.brand.primary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  headerTitle: {
-    ...typography.screenTitle,
-    color: colors.text.onPrimary,
-  },
-  addAccountBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.brand.accent,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  addAccountBtnPressed: {
-    opacity: 0.9,
-  },
-  addAccountBtnText: {
-    ...typography.bodyCaption,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  netWorthCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-  },
-  netWorthLabel: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-  },
-  netWorthValue: {
-    ...typography.displayAmount,
-    color: colors.text.primary,
-    marginTop: 2,
-    marginBottom: spacing.md,
-  },
-  subSummaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.default,
-  },
-  subSummaryCol: {
-    flex: 1,
-  },
-  subDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: colors.border.default,
-    marginHorizontal: spacing.md,
-  },
-  subSummaryLabel: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-  },
-  subSummaryVal: {
-    ...typography.amountRow,
-    marginTop: 2,
-  },
-  body: {
-    flex: 1,
-    backgroundColor: colors.surface.background,
-  },
-  scrollContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing['2xl'],
-  },
-  emptyListContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  groupHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs + 2,
-    paddingHorizontal: 2,
-  },
-  groupTitle: {
-    ...typography.sectionHeader,
-    color: colors.text.secondary,
-  },
-  groupSubtotal: {
-    ...typography.bodyCaption,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    color: colors.text.secondary,
-  },
-  groupCardWrapper: {
-    backgroundColor: colors.surface.card,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border.default,
-    overflow: 'hidden',
-  },
-  groupCardFirst: {
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-    borderTopWidth: 1,
-  },
-  groupCardLast: {
-    borderBottomLeftRadius: radius.card,
-    borderBottomRightRadius: radius.card,
-    borderBottomWidth: 1,
-    marginBottom: spacing.md,
-  },
-  accountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  accountRowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border.default,
-  },
-  accountRowPressed: {
-    backgroundColor: colors.surface.subtle,
-  },
-  accountInfo: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  accountName: {
-    ...typography.bodyTitle,
-    color: colors.text.primary,
-  },
-  accountNote: {
-    ...typography.bodyCaption,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  accountRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  accountBalance: {
-    ...typography.amountRow,
-    color: colors.text.primary,
-  },
-  archivedWrapper: {
-    marginTop: spacing.md,
-  },
-  archivedToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  archivedLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  archivedToggleText: {
-    ...typography.sectionHeader,
-    color: colors.text.secondary,
-    fontVariant: ['tabular-nums'],
-  },
-  archivedCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    overflow: 'hidden',
-    marginTop: spacing.xs,
-  },
-  archivedName: {
-    ...typography.bodyTitle,
-    color: colors.text.secondary,
-  },
-  archivedBalance: {
-    ...typography.amountRow,
-    color: colors.text.secondary,
-  },
-  emptyCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    padding: spacing.xl,
-    alignItems: 'center',
-  },
-  emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.surface.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  emptyTitle: {
-    ...typography.screenTitle,
-    fontSize: 17,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-  },
-  emptySubtitle: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  emptyAddBtn: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: radius.button,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
-  },
-  emptyAddBtnText: {
-    ...typography.bodyCaption,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.onPrimary,
-  },
-});
+const createStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.surface.header,
+    },
+    topHeader: {
+      backgroundColor: theme.surface.header,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.lg,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.md,
+    },
+    headerTitle: {
+      ...typography.screenTitle,
+      color: theme.text.onPrimary,
+    },
+    addAccountBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.brand.accent,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+    },
+    addAccountBtnPressed: {
+      opacity: 0.9,
+    },
+    addAccountBtnText: {
+      ...typography.bodyCaption,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    netWorthCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    netWorthLabel: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+    },
+    netWorthValue: {
+      ...typography.displayAmount,
+      color: theme.text.primary,
+      marginTop: 2,
+      marginBottom: spacing.md,
+    },
+    subSummaryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.default,
+    },
+    subSummaryCol: {
+      flex: 1,
+    },
+    subDivider: {
+      width: 1,
+      height: 28,
+      backgroundColor: theme.border.default,
+      marginHorizontal: spacing.md,
+    },
+    subSummaryLabel: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+    },
+    subSummaryVal: {
+      ...typography.amountRow,
+      marginTop: 2,
+    },
+    body: {
+      flex: 1,
+      backgroundColor: theme.surface.background,
+    },
+    scrollContent: {
+      padding: spacing.lg,
+      paddingBottom: spacing['2xl'],
+    },
+    emptyListContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+    },
+    groupHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: spacing.sm,
+      marginBottom: spacing.xs + 2,
+      paddingHorizontal: 2,
+    },
+    groupTitle: {
+      ...typography.sectionHeader,
+      color: theme.text.secondary,
+    },
+    groupSubtotal: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.text.secondary,
+    },
+    groupCardWrapper: {
+      backgroundColor: theme.surface.card,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border.default,
+      overflow: 'hidden',
+    },
+    groupCardFirst: {
+      borderTopLeftRadius: radius.card,
+      borderTopRightRadius: radius.card,
+      borderTopWidth: 1,
+    },
+    groupCardLast: {
+      borderBottomLeftRadius: radius.card,
+      borderBottomRightRadius: radius.card,
+      borderBottomWidth: 1,
+      marginBottom: spacing.md,
+    },
+    accountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    accountRowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border.default,
+    },
+    accountRowPressed: {
+      backgroundColor: theme.surface.subtle,
+    },
+    accountInfo: {
+      flex: 1,
+      marginRight: spacing.md,
+    },
+    accountName: {
+      ...typography.bodyTitle,
+      color: theme.text.primary,
+    },
+    accountNote: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      marginTop: 2,
+    },
+    accountRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    accountBalance: {
+      ...typography.amountRow,
+      color: theme.text.primary,
+    },
+    archivedWrapper: {
+      marginTop: spacing.md,
+    },
+    archivedToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.xs,
+    },
+    archivedLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    archivedToggleText: {
+      ...typography.sectionHeader,
+      color: theme.text.secondary,
+      fontVariant: ['tabular-nums'],
+    },
+    archivedCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      overflow: 'hidden',
+      marginTop: spacing.xs,
+    },
+    archivedName: {
+      ...typography.bodyTitle,
+      color: theme.text.secondary,
+    },
+    archivedBalance: {
+      ...typography.amountRow,
+      color: theme.text.secondary,
+    },
+    emptyCard: {
+      backgroundColor: theme.surface.card,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.xl,
+      alignItems: 'center',
+    },
+    emptyIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    emptyTitle: {
+      ...typography.screenTitle,
+      fontSize: 17,
+      color: theme.text.primary,
+      marginBottom: spacing.xs,
+    },
+    emptySubtitle: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.text.secondary,
+      textAlign: 'center',
+      marginBottom: spacing.lg,
+    },
+    emptyAddBtn: {
+      backgroundColor: theme.brand.primary,
+      borderRadius: radius.button,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm + 2,
+    },
+    emptyAddBtnText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
+    },
+  });

@@ -90,3 +90,57 @@ export function clearAllReceiptImages(): void {
     // Abaikan kegagalan hapus direktori
   }
 }
+
+/**
+ * Membaca file bukti nota sebagai base64 untuk dibundel ke cadangan `.nalra`.
+ */
+export async function readReceiptAsBase64(
+  storedPath: string | null | undefined
+): Promise<{ path: string; base64: string } | null> {
+  if (!storedPath) {
+    return null;
+  }
+  try {
+    const resolved = resolveReceiptUri(storedPath);
+    if (!resolved || !resolved.startsWith('file://')) {
+      return null;
+    }
+    const file = new File(resolved);
+    if (!file.exists) {
+      return null;
+    }
+    const base64 = await file.base64();
+    if (!base64) {
+      return null;
+    }
+    const cleanName = storedPath.replace(/^receipts\//, '');
+    return {
+      path: `${RECEIPTS_DIR_NAME}/${cleanName}`,
+      base64,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Menulis ulang file bukti nota dari cadangan `.nalra` ke folder permanen aplikasi.
+ */
+export async function restoreReceiptFromBase64(
+  relativePath: string,
+  base64: string,
+  overwrite = false
+): Promise<string> {
+  const dir = getReceiptsDirectory();
+  const rawName = relativePath.replace(/^receipts\//, '');
+  const safeName =
+    rawName.replace(/[^a-zA-Z0-9._-]/g, '_') || `nota_${Date.now()}.jpg`;
+  const destFile = new File(dir, safeName);
+
+  if (!destFile.exists || overwrite) {
+    destFile.create({ overwrite: true });
+    await destFile.write(base64, { encoding: 'base64' });
+  }
+
+  return `${RECEIPTS_DIR_NAME}/${safeName}`;
+}

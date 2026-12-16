@@ -14,6 +14,7 @@ import type {
   DailyTransactionGroup,
   MonthlyBreakdownItem,
   MonthlySummary,
+  ThemeMode,
   TransactionInput,
   TransactionType,
   TransactionWithDetails,
@@ -25,6 +26,10 @@ import { deleteReceiptImage } from '../utils/receipt';
 
 async function resolveDb(db?: SQLite.SQLiteDatabase): Promise<SQLite.SQLiteDatabase> {
   return db ?? getDatabase();
+}
+
+function generateNalraUid(prefix: 'acc' | 'cat' | 'tx'): string {
+  return `nalra:${prefix}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export async function getAccountGroups(
@@ -82,15 +87,17 @@ export async function createAccount(
   );
   const nextSeq = (maxOrderRow?.max_seq ?? 0) + 1;
 
+  const externalUid = generateNalraUid('acc');
   const result = await database.runAsync(
     `INSERT INTO accounts (group_id, name, balance, initial_balance, currency, note, order_seq, is_archived, external_uid)
-     VALUES (?, ?, ?, ?, 'IDR', ?, ?, 0, NULL);`,
+     VALUES (?, ?, ?, ?, 'IDR', ?, ?, 0, ?);`,
     input.group_id,
     trimmedName,
     initialBalance,
     initialBalance,
     input.note?.trim() || null,
-    nextSeq
+    nextSeq,
+    externalUid
   );
 
   return result.lastInsertRowId;
@@ -234,16 +241,18 @@ export async function createCategory(
   const nextSeq = (maxOrderRow?.max_seq ?? 0) + 1;
 
   const subEnabled = input.sub_enabled ? 1 : 0;
+  const externalUid = generateNalraUid('cat');
 
   const result = await database.runAsync(
     `INSERT INTO categories (parent_id, name, type, icon, order_seq, is_deleted, sub_enabled, external_uid)
-     VALUES (?, ?, ?, ?, ?, 0, ?, NULL);`,
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?);`,
     input.parent_id ?? null,
     trimmedName,
     input.type,
     input.icon || 'Tag',
     nextSeq,
-    subEnabled
+    subEnabled,
+    externalUid
   );
 
   return result.lastInsertRowId;
@@ -401,7 +410,7 @@ const TRANSACTION_SELECT_SQL = `
 `;
 
 const STATS_PALETTE = [
-  '#2B463C', // Deep Forest Green
+  '#3A6B59', // Forest Pine (high contrast on light & dark)
   '#D69148', // Warm Amber
   '#4A6FA5', // Slate Blue
   '#2E7D5B', // Forest Emerald
@@ -423,6 +432,22 @@ export async function getTransactionsByMonth(
      WHERE t.date_str LIKE ?
      ORDER BY t.date_str DESC, t.timestamp DESC, t.id DESC;`,
     `${monthStr}-%`
+  );
+}
+
+export async function getTransactionsByAccountAndDateRange(
+  accountId: number,
+  startDateStr: string,
+  endDateStr: string,
+  db?: SQLite.SQLiteDatabase
+): Promise<TransactionWithDetails[]> {
+  const database = await resolveDb(db);
+  return database.getAllAsync<TransactionWithDetails>(
+    `${TRANSACTION_SELECT_SQL}
+     WHERE t.date_str >= ? AND t.date_str <= ?
+       AND (t.account_id = ? OR t.to_account_id = ?)
+     ORDER BY t.date_str DESC, t.timestamp DESC, t.id DESC;`,
+    [startDateStr, endDateStr, accountId, accountId]
   );
 }
 
@@ -832,13 +857,16 @@ export async function createTransaction(
   const createdAt = Date.now();
   let insertedId = 0;
 
+  const externalUid = generateNalraUid('tx');
+
   await database.withTransactionAsync(async () => {
     const result = await database.runAsync(
       `INSERT INTO transactions (
          external_uid, type, account_id, to_account_id, category_id,
          amount, title, note, mindful_tag, receipt_uri, date_str, timestamp, created_at
        )
-       VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      externalUid,
       normalized.type,
       normalized.account_id,
       normalized.to_account_id,
@@ -1033,21 +1061,21 @@ export async function getTransactionTextSuggestions(
   };
 }
 
-const USE_SUB_CATEGORIES_KEY = 'use_sub_categories';
-
-export async function getUseSubCategories(
+async function getAppSetting(
+  key: string,
   db?: SQLite.SQLiteDatabase
-): Promise<boolean> {
+): Promise<string | null> {
   const database = await resolveDb(db);
   const row = await database.getFirstAsync<{ value: string }>(
     'SELECT value FROM app_settings WHERE key = ?;',
-    USE_SUB_CATEGORIES_KEY
+    key
   );
-  return row?.value === '1';
+  return row?.value ?? null;
 }
 
-export async function setUseSubCategoriesSetting(
-  enabled: boolean,
+async function setAppSetting(
+  key: string,
+  value: string,
   db?: SQLite.SQLiteDatabase
 ): Promise<void> {
   const database = await resolveDb(db);
@@ -1055,7 +1083,73 @@ export async function setUseSubCategoriesSetting(
     `INSERT INTO app_settings (key, value)
      VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
-    USE_SUB_CATEGORIES_KEY,
-    enabled ? '1' : '0'
+    key,
+    value
   );
+}
+
+const USE_SUB_CATEGORIES_KEY = 'use_sub_categories';
+
+export async function getUseSubCategories(
+  db?: SQLite.SQLiteDatabase
+): Promise<boolean> {
+  const value = await getAppSetting(USE_SUB_CATEGORIES_KEY, db);
+  return value === '1';
+}
+
+export async function setUseSubCategoriesSetting(
+  enabled: boolean,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  await setAppSetting(USE_SUB_CATEGORIES_KEY, enabled ? '1' : '0', db);
+}
+
+const THEME_MODE_KEY = 'theme_mode';
+
+export async function getThemeMode(
+  db?: SQLite.SQLiteDatabase
+): Promise<ThemeMode> {
+  const value = await getAppSetting(THEME_MODE_KEY, db);
+  if (value === 'light' || value === 'dark' || value === 'system') {
+    return value;
+  }
+  return 'system';
+}
+
+export async function setThemeModeSetting(
+  mode: ThemeMode,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  await setAppSetting(THEME_MODE_KEY, mode, db);
+}
+
+const UPDATE_LAST_CHECKED_KEY = 'update_last_checked_at';
+const UPDATE_DISMISSED_VERSION_KEY = 'update_dismissed_version';
+
+export async function getUpdateCheckMeta(
+  db?: SQLite.SQLiteDatabase
+): Promise<{ lastCheckedAt: number; dismissedVersion: string | null }> {
+  const [rawLastChecked, dismissedVersion] = await Promise.all([
+    getAppSetting(UPDATE_LAST_CHECKED_KEY, db),
+    getAppSetting(UPDATE_DISMISSED_VERSION_KEY, db),
+  ]);
+  const parsed = rawLastChecked ? Number.parseInt(rawLastChecked, 10) : 0;
+  return {
+    lastCheckedAt: Number.isFinite(parsed) ? parsed : 0,
+    dismissedVersion: dismissedVersion?.trim() || null,
+  };
+}
+
+export async function setUpdateLastCheckedAt(
+  timestampMs: number,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  await setAppSetting(UPDATE_LAST_CHECKED_KEY, String(timestampMs), db);
+}
+
+export async function setDismissedUpdateVersion(
+  version: string,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  await setAppSetting(UPDATE_DISMISSED_VERSION_KEY, version.trim(), db);
 }

@@ -10,6 +10,8 @@ export type BudgetPeriod = 'monthly' | 'yearly';
 
 export type StatsPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 export interface AccountGroup {
   id: number;
   name: string;
@@ -178,4 +180,37 @@ export interface MmbakImportSummary {
   categoriesImported: number;
   transactionsImported: number;
   transactionsSkipped: number;
+}
+
+export type NalraRestoreMode = 'replace' | 'merge';
+
+export interface NalraBackupReceiptAsset {
+  path: string;
+  base64: string;
+}
+
+export interface NalraBackupPackage {
+  format: 'nalra-backup';
+  schemaVersion: number;
+  appVersion: string;
+  exportedAt: number;
+  data: {
+    accountGroups: AccountGroup[];
+    accounts: Account[];
+    categories: Category[];
+    transactions: Transaction[];
+    appSettings: Array<{ key: string; value: string }>;
+  };
+  receipts: NalraBackupReceiptAsset[];
+}
+
+export interface NalraRestoreSummary {
+  mode: NalraRestoreMode;
+  sourceFormat: 'nalra' | 'db';
+  groupsImported: number;
+  accountsImported: number;
+  categoriesImported: number;
+  transactionsImported: number;
+  transactionsSkipped: number;
+  receiptsRestored: number;
 }
