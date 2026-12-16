@@ -95,29 +95,30 @@ export function ImportResultModal({
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.card}>
-          <Pressable
-            onPress={onClose}
-            style={styles.closeBtn}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Tutup ringkasan impor"
-          >
-            <X
-              size={20}
-              color={theme.text.secondary}
-              strokeWidth={layout.iconStrokeWidth}
-            />
-          </Pressable>
-
-          <View style={styles.iconCircle}>
-            <CheckCircle2
-              size={34}
-              color={theme.semantic.income}
-              strokeWidth={layout.iconStrokeWidth}
-            />
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <CheckCircle2
+                size={20}
+                color={theme.semantic.income}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+              <Text style={styles.title}>{title}</Text>
+            </View>
+            <Pressable
+              onPress={onClose}
+              style={styles.closeBtn}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Tutup ringkasan impor"
+            >
+              <X
+                size={18}
+                color={theme.text.secondary}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </Pressable>
           </View>
 
-          <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
 
           <View style={styles.statsBox}>
@@ -163,52 +164,51 @@ const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: 'rgba(20, 28, 25, 0.6)',
+      backgroundColor: 'rgba(0, 0, 0, 0.58)',
       justifyContent: 'center',
       alignItems: 'center',
-      padding: spacing.lg,
+      padding: spacing.xl,
     },
     card: {
       width: '100%',
-      maxWidth: 380,
+      maxWidth: 360,
       backgroundColor: theme.surface.card,
       borderRadius: radius.card,
       padding: spacing.xl,
       borderWidth: 1,
       borderColor: theme.border.default,
+    },
+    header: {
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.xs + 2,
+      gap: spacing.sm,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      flex: 1,
     },
     closeBtn: {
-      position: 'absolute',
-      top: spacing.md,
-      right: spacing.md,
       width: 32,
       height: 32,
       borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    iconCircle: {
-      width: 64,
-      height: 64,
-      borderRadius: 32,
-      backgroundColor: theme.semantic.incomeBg,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: spacing.md,
-    },
     title: {
       ...typography.screenTitle,
+      fontSize: 17.5,
       color: theme.text.primary,
-      marginBottom: spacing.xs,
-      textAlign: 'center',
+      flex: 1,
     },
     subtitle: {
       ...typography.bodyCaption,
       fontSize: 13,
       lineHeight: 19,
       color: theme.text.secondary,
-      textAlign: 'center',
       marginBottom: spacing.lg,
     },
     statsBox: {

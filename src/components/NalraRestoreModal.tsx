@@ -131,12 +131,7 @@ export function NalraRestoreModal({
               />
             </View>
             <View style={styles.optionContent}>
-              <View style={styles.optionHeader}>
-                <Text style={styles.optionTitle}>Gabung & Sinkron</Text>
-                <View style={styles.recommendedPill}>
-                  <Text style={styles.recommendedText}>Aman</Text>
-                </View>
-              </View>
+              <Text style={styles.optionTitle}>Gabung & Sinkron</Text>
               <Text style={styles.optionDesc}>
                 Menambahkan catatan baru dari file cadangan tanpa menghapus catatan yang sudah ada di HP ini. Duplikat otomatis dilewati.
               </Text>
@@ -174,7 +169,7 @@ const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: 'rgba(20, 28, 25, 0.6)',
+      backgroundColor: 'rgba(0, 0, 0, 0.58)',
       justifyContent: 'flex-end',
     },
     sheet: {
@@ -280,27 +275,10 @@ const createStyles = (theme: ThemeColors) =>
     optionContent: {
       flex: 1,
     },
-    optionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs + 2,
-      marginBottom: 3,
-    },
     optionTitle: {
       ...typography.bodyTitle,
       fontWeight: '700',
       color: theme.text.primary,
-    },
-    recommendedPill: {
-      backgroundColor: theme.brand.primary,
-      borderRadius: radius.pill,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 1,
-    },
-    recommendedText: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: theme.text.onPrimary,
     },
     optionDesc: {
       ...typography.bodyCaption,

@@ -3,8 +3,6 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, spacing } from '../theme/tokens';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-
 const ARCH_SOLID_PATH =
   'M 22.5 69.8 ' +
   'C 22.5 71.5 23.2 71.8 24.5 71.8 ' +
@@ -22,13 +20,6 @@ const ARCH_SOLID_PATH =
   'C 34.0 33.4 22.5 38.0 22.5 51.0 ' +
   'Z';
 
-const ARCH_DRAW_PATH =
-  'M 28.85 69.5 ' +
-  'L 28.85 50.5 ' +
-  'C 28.85 40.5 37.0 37.95 46.0 37.95 ' +
-  'C 55.2 37.95 62.0 40.8 66.4 49.0 ' +
-  'C 69.8 55.3 71.2 62.5 71.2 69.5';
-
 const ARROW_PATH =
   'M 82.2 23.4 ' +
   'L 64.2 29.9 ' +
@@ -36,16 +27,20 @@ const ARROW_PATH =
   'L 75.2 41.5 ' +
   'Z';
 
-const DRAW_PATH_LENGTH = 96;
-
 interface SplashIntroProps {
   isReady: boolean;
+  onReadyToMount?: () => void;
   onFinish: () => void;
 }
 
-export function SplashIntro({ isReady, onFinish }: SplashIntroProps) {
-  const drawProgress = useRef(new Animated.Value(0)).current;
-  const fillProgress = useRef(new Animated.Value(0)).current;
+export function SplashIntro({
+  isReady,
+  onReadyToMount,
+  onFinish,
+}: SplashIntroProps) {
+  const leftProgress = useRef(new Animated.Value(0)).current;
+  const rightProgress = useRef(new Animated.Value(0)).current;
+  const solidProgress = useRef(new Animated.Value(0)).current;
   const arrowProgress = useRef(new Animated.Value(0)).current;
   const wordmarkProgress = useRef(new Animated.Value(0)).current;
   const exitProgress = useRef(new Animated.Value(0)).current;
@@ -62,8 +57,8 @@ export function SplashIntro({ isReady, onFinish }: SplashIntroProps) {
     exitingRef.current = true;
     Animated.timing(exitProgress, {
       toValue: 1,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
+      duration: 340,
+      easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) {
@@ -73,132 +68,199 @@ export function SplashIntro({ isReady, onFinish }: SplashIntroProps) {
   };
 
   useEffect(() => {
+    const smoothOut = Easing.out(Easing.cubic);
+
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+
     Animated.sequence([
+      Animated.delay(100),
       Animated.parallel([
-        Animated.timing(drawProgress, {
+        // 1. Kaki kiri huruf n tumbuh dari bawah ke puncak lengkungan
+        Animated.timing(leftProgress, {
           toValue: 1,
-          duration: 540,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: false,
+          duration: 360,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
         }),
+        // 2. Lengkungan atas & kaki kanan mengalir turun
         Animated.sequence([
-          Animated.delay(300),
-          Animated.timing(arrowProgress, {
+          Animated.delay(240),
+          Animated.timing(rightProgress, {
             toValue: 1,
-            duration: 380,
-            easing: Easing.out(Easing.back(1.3)),
+            duration: 360,
+            easing: smoothOut,
             useNativeDriver: true,
           }),
         ]),
+        // 3. Lapisi bentuk solid utuh agar sambungan mulus tanpa garis halus
         Animated.sequence([
-          Animated.delay(400),
-          Animated.timing(fillProgress, {
+          Animated.delay(500),
+          Animated.timing(solidProgress, {
             toValue: 1,
-            duration: 220,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: false,
+            duration: 120,
+            easing: Easing.linear,
+            useNativeDriver: true,
           }),
         ]),
+        // 4. Panah kompas meluncur ke kanan atas
         Animated.sequence([
-          Animated.delay(460),
+          Animated.delay(420),
+          Animated.timing(arrowProgress, {
+            toValue: 1,
+            duration: 440,
+            easing: smoothOut,
+            useNativeDriver: true,
+          }),
+        ]),
+        // 5. Teks nalra & tagline muncul
+        Animated.sequence([
+          Animated.delay(640),
           Animated.timing(wordmarkProgress, {
             toValue: 1,
-            duration: 340,
-            easing: Easing.out(Easing.cubic),
+            duration: 380,
+            easing: smoothOut,
             useNativeDriver: true,
           }),
         ]),
       ]),
-      Animated.delay(140),
-    ]).start(() => {
-      introDoneRef.current = true;
-      triggerExitIfReady();
+    ]).start(({ finished }) => {
+      if (!finished) {
+        return;
+      }
+      // Mount navigasi utama saat logo sudah diam agar animasi 100% mulus
+      onReadyToMount?.();
+      holdTimer = setTimeout(() => {
+        introDoneRef.current = true;
+        triggerExitIfReady();
+      }, 360);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    return () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+      }
+    };
   }, []);
 
   useEffect(() => {
     if (isReady) {
       triggerExitIfReady();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady]);
 
-  const strokeDashoffset = drawProgress.interpolate({
+  const leftMaskY = leftProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [DRAW_PATH_LENGTH, 0],
+    outputRange: [70, 28],
+  });
+  const leftInnerY = leftProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-70, -28],
   });
 
-  const drawStrokeOpacity = fillProgress.interpolate({
+  const rightMaskY = rightProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0],
+    outputRange: [-66, -24],
   });
-
-  const solidFillOpacity = fillProgress.interpolate({
+  const rightInnerY = rightProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 1],
+    outputRange: [66, 24],
   });
 
   const arrowTranslateX = arrowProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [-14, 0],
+    outputRange: [-12, 0],
   });
   const arrowTranslateY = arrowProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [14, 0],
+    outputRange: [12, 0],
   });
   const arrowScale = arrowProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.55, 1],
+    outputRange: [0.45, 1],
   });
 
   const wordmarkTranslateY = wordmarkProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [10, 0],
+    outputRange: [8, 0],
   });
 
-  const containerOpacity = exitProgress.interpolate({
+  const overlayOpacity = exitProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 0],
   });
-  const containerScale = exitProgress.interpolate({
+  const overlayScale = exitProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.04],
+    outputRange: [1, 1.03],
   });
 
   return (
     <Animated.View
-      pointerEvents="auto"
+      pointerEvents="none"
       style={[
         styles.overlay,
         {
-          opacity: containerOpacity,
-          transform: [{ scale: containerScale }],
+          opacity: overlayOpacity,
+          transform: [{ scale: overlayScale }],
         },
       ]}
     >
       <View style={styles.logoStage}>
-        <Svg width={96} height={96} viewBox="18 20 68 56">
-          <AnimatedPath
-            d={ARCH_DRAW_PATH}
-            fill="none"
-            stroke={colors.surface.background}
-            strokeWidth={12.4}
-            strokeLinecap="round"
-            strokeDasharray={[DRAW_PATH_LENGTH, DRAW_PATH_LENGTH]}
-            strokeDashoffset={strokeDashoffset}
-            strokeOpacity={drawStrokeOpacity}
-          />
-          <AnimatedPath
-            d={ARCH_SOLID_PATH}
-            fill={colors.surface.background}
-            fillOpacity={solidFillOpacity}
-          />
-        </Svg>
+        {/* Bagian kiri huruf n (tumbuh dari bawah ke atas) */}
+        <View style={styles.leftCropSlot}>
+          <Animated.View
+            style={[
+              styles.maskWindow,
+              { transform: [{ translateY: leftMaskY }] },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.leftSvgShift,
+                { transform: [{ translateY: leftInnerY }] },
+              ]}
+            >
+              <Svg width={96} height={96} viewBox="0 0 100 100">
+                <Path d={ARCH_SOLID_PATH} fill={colors.surface.background} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+        </View>
 
+        {/* Bagian kanan huruf n (mengalir dari atas ke bawah) */}
+        <View style={styles.rightCropSlot}>
+          <Animated.View
+            style={[
+              styles.maskWindow,
+              { transform: [{ translateY: rightMaskY }] },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.rightSvgShift,
+                { transform: [{ translateY: rightInnerY }] },
+              ]}
+            >
+              <Svg width={96} height={96} viewBox="0 0 100 100">
+                <Path d={ARCH_SOLID_PATH} fill={colors.surface.background} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+        </View>
+
+        {/* Bentuk solid utuh untuk menutup celah piksel setelah gambar selesai */}
+        <Animated.View
+          style={[styles.svgLayer, { opacity: solidProgress }]}
+          renderToHardwareTextureAndroid
+        >
+          <Svg width={96} height={96} viewBox="0 0 100 100">
+            <Path d={ARCH_SOLID_PATH} fill={colors.surface.background} />
+          </Svg>
+        </Animated.View>
+
+        {/* Panah kompas oranye */}
         <Animated.View
           style={[
-            styles.arrowLayer,
+            styles.svgLayer,
             {
               opacity: arrowProgress,
               transform: [
@@ -209,14 +271,8 @@ export function SplashIntro({ isReady, onFinish }: SplashIntroProps) {
             },
           ]}
         >
-          <Svg width={96} height={96} viewBox="18 20 68 56">
-            <Path
-              d={ARROW_PATH}
-              fill={colors.brand.accent}
-              stroke={colors.brand.accent}
-              strokeWidth={1.6}
-              strokeLinejoin="round"
-            />
+          <Svg width={96} height={96} viewBox="0 0 100 100">
+            <Path d={ARROW_PATH} fill={colors.brand.accent} />
           </Svg>
         </Animated.View>
       </View>
@@ -252,10 +308,38 @@ const styles = StyleSheet.create({
   logoStage: {
     width: 96,
     height: 96,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  arrowLayer: {
+  leftCropSlot: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 44,
+    height: 96,
+    overflow: 'hidden',
+  },
+  rightCropSlot: {
+    position: 'absolute',
+    top: 0,
+    left: 44,
+    width: 52,
+    height: 96,
+    overflow: 'hidden',
+  },
+  maskWindow: {
+    width: '100%',
+    height: 96,
+    overflow: 'hidden',
+  },
+  leftSvgShift: {
+    width: 96,
+    height: 96,
+  },
+  rightSvgShift: {
+    width: 96,
+    height: 96,
+    marginLeft: -44,
+  },
+  svgLayer: {
     position: 'absolute',
     top: 0,
     right: 0,
@@ -265,7 +349,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wordmarkContainer: {
-    marginTop: spacing.md,
+    marginTop: -12,
     alignItems: 'center',
   },
   wordmark: {
@@ -275,7 +359,7 @@ const styles = StyleSheet.create({
     color: colors.surface.background,
   },
   tagline: {
-    marginTop: spacing.xs + 2,
+    marginTop: spacing.xs,
     fontSize: 12,
     fontWeight: '500',
     letterSpacing: 0.6,

@@ -27,7 +27,12 @@ import { useFinanceStore } from '../store/useFinanceStore';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { Category, CategoryType } from '../types/finance';
-import { CategoryIcon, searchCategoryIcons } from './CategoryIcon';
+import {
+  CategoryIcon,
+  ICON_CATEGORIES,
+  searchCategoryIcons,
+  type IconCategoryId,
+} from './CategoryIcon';
 import { NalraInlineDialog } from './NalraDialogModal';
 
 interface CategoryFormModalProps {
@@ -65,15 +70,21 @@ export function CategoryFormModal({
   const [isSubBusy, setIsSubBusy] = useState(false);
   const [isPickingIcon, setIsPickingIcon] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
+  const [iconCategory, setIconCategory] = useState<IconCategoryId>('all');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [inlineDialog, setInlineDialog] = useState<NalraDialogConfig | null>(
     null
   );
 
+  const isSearchingIcons = iconSearch.trim().length > 0;
+  const activeIconCategory: IconCategoryId = isSearchingIcons
+    ? 'all'
+    : iconCategory;
+
   const filteredIcons = useMemo(
-    () => searchCategoryIcons(iconSearch),
-    [iconSearch]
+    () => searchCategoryIcons(iconSearch, iconCategory),
+    [iconSearch, iconCategory]
   );
 
   const childCategories = useMemo(() => {
@@ -91,6 +102,7 @@ export function CategoryFormModal({
     setErrorMsg(null);
     setIsPickingIcon(false);
     setIconSearch('');
+    setIconCategory('all');
     setNewSubName('');
     setEditingSubId(null);
     setEditingSubName('');
@@ -362,10 +374,9 @@ export function CategoryFormModal({
                 <TextInput
                   value={iconSearch}
                   onChangeText={setIconSearch}
-                  placeholder="Cari ikon (mis. motor, uang, dolar, globe, pura)..."
+                  placeholder="Cari ikon (mis. skincare, motor, kopi, pura)..."
                   placeholderTextColor={theme.text.secondary}
                   style={styles.iconSearchInput}
-                  autoFocus
                 />
                 {iconSearch.length > 0 ? (
                   <Pressable onPress={() => setIconSearch('')} hitSlop={8}>
@@ -379,41 +390,101 @@ export function CategoryFormModal({
               </View>
 
               <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.iconCategoryTabsContent}
+                style={styles.iconCategoryTabs}
+              >
+                {ICON_CATEGORIES.map((group) => {
+                  const active = activeIconCategory === group.id;
+                  return (
+                    <Pressable
+                      key={group.id}
+                      onPress={() => {
+                        setIconCategory(group.id);
+                        if (iconSearch.length > 0) {
+                          setIconSearch('');
+                        }
+                      }}
+                      style={[
+                        styles.iconCategoryChip,
+                        active && styles.iconCategoryChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.iconCategoryChipText,
+                          active && styles.iconCategoryChipTextActive,
+                        ]}
+                      >
+                        {group.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.iconPickerScroll}
               >
                 {filteredIcons.length === 0 ? (
-                  <Text style={styles.emptyIconSearchText}>
-                    Tidak ada ikon yang cocok dengan &quot;{iconSearch.trim()}&quot;.
-                  </Text>
+                  <View style={styles.emptyIconSearchBox}>
+                    <View style={styles.emptyIconSearchBadge}>
+                      <Search
+                        size={20}
+                        color={theme.text.secondary}
+                        strokeWidth={layout.iconStrokeWidth}
+                      />
+                    </View>
+                    <Text style={styles.emptyIconSearchTitle}>
+                      Ikon tidak ditemukan
+                    </Text>
+                    <Text style={styles.emptyIconSearchText}>
+                      Belum ada ikon yang cocok dengan &quot;{iconSearch.trim()}&quot;.
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        setIconSearch('');
+                        setIconCategory('all');
+                      }}
+                      style={styles.emptyIconResetButton}
+                    >
+                      <Text style={styles.emptyIconResetText}>
+                        Reset Pencarian
+                      </Text>
+                    </Pressable>
+                  </View>
                 ) : (
                   <View style={styles.iconGrid}>
                     {filteredIcons.map((iconName) => {
                       const selected = icon === iconName;
                       return (
-                        <Pressable
-                          key={iconName}
-                          onPress={() => {
-                            setIcon(iconName);
-                            setIsPickingIcon(false);
-                            setIconSearch('');
-                          }}
-                          style={[
-                            styles.iconTile,
-                            selected && styles.iconTileSelected,
-                          ]}
-                        >
-                          <CategoryIcon
-                            name={iconName}
-                            size={20}
-                            color={
-                              selected
-                                ? theme.text.onPrimary
-                                : theme.brand.tint
-                            }
-                          />
-                        </Pressable>
+                        <View key={iconName} style={styles.iconTileCell}>
+                          <Pressable
+                            onPress={() => {
+                              setIcon(iconName);
+                              setIsPickingIcon(false);
+                              setIconSearch('');
+                            }}
+                            style={[
+                              styles.iconTile,
+                              selected && styles.iconTileSelected,
+                            ]}
+                          >
+                            <CategoryIcon
+                              name={iconName}
+                              size={21}
+                              color={
+                                selected
+                                  ? theme.text.onPrimary
+                                  : theme.brand.tint
+                              }
+                            />
+                          </Pressable>
+                        </View>
                       );
                     })}
                   </View>
@@ -528,8 +599,8 @@ export function CategoryFormModal({
                   </Text>
                   <Text style={styles.subToggleSubtitle}>
                     {subEnabled
-                      ? 'Aktif — kategori ini memiliki rincian sub-kategori sendiri.'
-                      : 'Nonaktif — tampil ringkas sebagai kategori tunggal.'}
+                      ? 'Aktif, kategori ini memiliki rincian sub-kategori sendiri.'
+                      : 'Nonaktif, tampil ringkas sebagai kategori tunggal.'}
                   </Text>
                 </View>
                 <Switch
@@ -710,6 +781,8 @@ const createStyles = (theme: ThemeColors) =>
       flex: 1,
     },
     iconPickerScroll: {
+      flexGrow: 1,
+      minHeight: 190,
       paddingBottom: spacing.md,
     },
     iconSelectorCard: {
@@ -839,7 +912,7 @@ const createStyles = (theme: ThemeColors) =>
       borderColor: theme.border.default,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs + 2,
-      marginBottom: spacing.md,
+      marginBottom: spacing.sm,
     },
     iconSearchInput: {
       flex: 1,
@@ -848,11 +921,84 @@ const createStyles = (theme: ThemeColors) =>
       color: theme.text.primary,
       paddingVertical: 4,
     },
+    iconCategoryTabs: {
+      flexGrow: 0,
+      marginBottom: spacing.sm,
+    },
+    iconCategoryTabsContent: {
+      gap: spacing.xs + 2,
+      paddingVertical: 2,
+    },
+    iconCategoryChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.subtle,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    iconCategoryChipActive: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    iconCategoryChipText: {
+      ...typography.bodyCaption,
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    iconCategoryChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    emptyIconSearchBox: {
+      minHeight: 170,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.lg,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      marginTop: spacing.xs,
+    },
+    emptyIconSearchBadge: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: theme.surface.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.sm,
+    },
+    emptyIconSearchTitle: {
+      ...typography.bodyTitle,
+      fontSize: 15,
+      color: theme.text.primary,
+      marginBottom: 4,
+    },
     emptyIconSearchText: {
       ...typography.bodyCaption,
       color: theme.text.secondary,
       textAlign: 'center',
-      paddingVertical: spacing.xl,
+      lineHeight: 18,
+    },
+    emptyIconResetButton: {
+      marginTop: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 3,
+      borderRadius: radius.pill,
+      backgroundColor: theme.surface.card,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    emptyIconResetText: {
+      ...typography.bodyCaption,
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.brand.tint,
     },
     subToggleCard: {
       flexDirection: 'row',
@@ -886,12 +1032,16 @@ const createStyles = (theme: ThemeColors) =>
     iconGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: spacing.sm,
+      marginHorizontal: -4,
       marginTop: spacing.xs,
     },
+    iconTileCell: {
+      width: '20%',
+      padding: 4,
+    },
     iconTile: {
-      width: 44,
-      height: 44,
+      width: '100%',
+      aspectRatio: 1,
       borderRadius: 12,
       backgroundColor: theme.surface.subtle,
       alignItems: 'center',
