@@ -232,7 +232,7 @@ export function AccountFormModal({
 
     const detail =
       txCount > 0
-        ? `Aset "${account.name}" memiliki ${txCount} catatan transaksi. Menghapus permanen akan menghapus aset ini beserta seluruh transaksinya dan tidak dapat dikembalikan.`
+        ? `Aset "${account.name}" memiliki ${txCount} catatan transaksi. Menghapus permanen akan menghapus aset ini beserta transaksinya (saldo aset lain tetap aman dan tidak berubah).`
         : `Hapus aset "${account.name}" secara permanen? Tindakan ini tidak dapat dibatalkan.`;
 
     setInlineDialog({

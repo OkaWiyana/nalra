@@ -158,8 +158,8 @@ export async function getAccountTransactionCount(
 
 /**
  * Menghapus dompet secara permanen beserta seluruh riwayat transaksinya.
- * Untuk transaksi transfer dengan dompet lain, saldo dompet pasangan dikembalikan
- * sebelum baris transfer dihapus agar saldo dompet lain tetap akurat.
+ * Saldo dompet lain yang pernah bertransaksi (transfer) dengan dompet ini
+ * TIDAK diubah agar saldo aktual dompet lain tetap akurat.
  */
 export async function deleteAccountPermanently(
   id: number,
@@ -169,35 +169,6 @@ export async function deleteAccountPermanently(
   const receiptUrisToDelete: string[] = [];
 
   await database.withTransactionAsync(async () => {
-    const relatedTransfers = await database.getAllAsync<{
-      account_id: number;
-      to_account_id: number | null;
-      amount: number;
-    }>(
-      `SELECT account_id, to_account_id, amount
-       FROM transactions
-       WHERE type = 'transfer' AND (account_id = ? OR to_account_id = ?);`,
-      id,
-      id
-    );
-
-    for (const tx of relatedTransfers) {
-      const rounded = roundCurrency(Math.abs(tx.amount));
-      if (tx.account_id === id && tx.to_account_id !== null && tx.to_account_id !== id) {
-        await database.runAsync(
-          'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?;',
-          rounded,
-          tx.to_account_id
-        );
-      } else if (tx.to_account_id === id && tx.account_id !== id) {
-        await database.runAsync(
-          'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?;',
-          rounded,
-          tx.account_id
-        );
-      }
-    }
-
     const receiptRows = await database.getAllAsync<{ receipt_uri: string }>(
       `SELECT receipt_uri
        FROM transactions
