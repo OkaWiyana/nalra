@@ -1,0 +1,602 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react-native';
+import {
+  getWeeklyBreakdownForMonth,
+  getYearlyMonthlyBreakdown,
+} from '../database/queries';
+import { useFinanceStore } from '../store/useFinanceStore';
+import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import type {
+  MonthlyBreakdownItem,
+  WeeklyBreakdownItem,
+} from '../types/finance';
+import { formatIDR } from '../utils/currency';
+import { INDONESIAN_MONTHS } from '../utils/date';
+
+interface YearlySummaryViewProps {
+  year: number;
+  onOpenMonthInDaily: (monthStr: string) => void;
+}
+
+export function YearlySummaryView({
+  year,
+  onOpenMonthInDaily,
+}: YearlySummaryViewProps) {
+  const storeTransactions = useFinanceStore((s) => s.transactions);
+
+  const [monthsData, setMonthsData] = useState<MonthlyBreakdownItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [expandedMonthStr, setExpandedMonthStr] = useState<string | null>(null);
+  const [weeklyCache, setWeeklyCache] = useState<
+    Record<string, WeeklyBreakdownItem[]>
+  >({});
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setWeeklyCache({});
+
+    void getYearlyMonthlyBreakdown(year)
+      .then((rows) => {
+        if (active) {
+          setMonthsData(rows);
+          setIsLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMonthsData([]);
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [year, storeTransactions]);
+
+  const handleToggleMonth = async (monthStr: string) => {
+    if (expandedMonthStr === monthStr) {
+      setExpandedMonthStr(null);
+      return;
+    }
+
+    setExpandedMonthStr(monthStr);
+    if (!weeklyCache[monthStr]) {
+      try {
+        const weeks = await getWeeklyBreakdownForMonth(monthStr);
+        setWeeklyCache((prev) => ({ ...prev, [monthStr]: weeks }));
+      } catch {
+        // Abaikan jika gagal memuat rincian minggu
+      }
+    }
+  };
+
+  const yearTotals = useMemo(() => {
+    let totalIncome = 0;
+    let totalExpense = 0;
+    let activeMonths = 0;
+
+    for (const m of monthsData) {
+      totalIncome += m.totalIncome;
+      totalExpense += m.totalExpense;
+      if (m.totalIncome > 0 || m.totalExpense > 0) {
+        activeMonths += 1;
+      }
+    }
+
+    const netCashflow = totalIncome - totalExpense;
+    const avgMonthlyExpense =
+      activeMonths > 0 ? Math.round(totalExpense / activeMonths) : 0;
+    const savingsRate =
+      totalIncome > 0 ? Math.round((netCashflow / totalIncome) * 100) : 0;
+
+    return {
+      totalIncome,
+      totalExpense,
+      netCashflow,
+      avgMonthlyExpense,
+      savingsRate,
+      activeMonths,
+    };
+  }, [monthsData]);
+
+  const renderYearHeader = () => {
+    const isSurplus = yearTotals.netCashflow >= 0;
+    const hasActivity = yearTotals.activeMonths > 0;
+
+    return (
+      <View style={styles.headerBlock}>
+        <View style={styles.closingCard}>
+          <View style={styles.closingTop}>
+            <View>
+              <Text style={styles.closingTitle}>Rekap Tutup Buku {year}</Text>
+              <Text style={styles.closingSubtitle}>
+                Rumus: Total Uang Masuk − Total Uang Keluar
+              </Text>
+            </View>
+            {hasActivity ? (
+              <View
+                style={[
+                  styles.statusPill,
+                  isSurplus ? styles.statusSurplus : styles.statusDeficit,
+                ]}
+              >
+                {isSurplus ? (
+                  <TrendingUp
+                    size={14}
+                    color={colors.semantic.income}
+                    strokeWidth={2.2}
+                  />
+                ) : (
+                  <TrendingDown
+                    size={14}
+                    color={colors.semantic.expense}
+                    strokeWidth={2.2}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.statusText,
+                    {
+                      color: isSurplus
+                        ? colors.semantic.income
+                        : colors.semantic.expense,
+                    },
+                  ]}
+                >
+                  {isSurplus ? 'Surplus' : 'Defisit'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.closingRows}>
+            <View style={styles.closingRow}>
+              <Text style={styles.closingLabel}>Total Uang Masuk</Text>
+              <Text
+                style={[styles.closingVal, { color: colors.semantic.income }]}
+              >
+                {formatIDR(yearTotals.totalIncome, { showSign: true })}
+              </Text>
+            </View>
+            <View style={styles.closingRow}>
+              <Text style={styles.closingLabel}>Total Uang Keluar</Text>
+              <Text
+                style={[styles.closingVal, { color: colors.semantic.expense }]}
+              >
+                -{formatIDR(yearTotals.totalExpense)}
+              </Text>
+            </View>
+            <View style={[styles.closingRow, styles.closingNetRow]}>
+              <Text style={styles.closingNetLabel}>Sisa Uang Tahun Ini</Text>
+              <Text
+                style={[
+                  styles.closingNetVal,
+                  {
+                    color:
+                      yearTotals.netCashflow >= 0
+                        ? colors.semantic.income
+                        : colors.semantic.expense,
+                  },
+                ]}
+              >
+                {formatIDR(yearTotals.netCashflow, { showSign: true })}
+              </Text>
+            </View>
+          </View>
+
+          {hasActivity ? (
+            <View style={styles.insightBox}>
+              <Text style={styles.insightText}>
+                {isSurplus
+                  ? `Bagus! Pengeluaran Anda masih di bawah pemasukan${yearTotals.totalIncome > 0 ? ` (tersisa ${yearTotals.savingsRate}%)` : ''}.`
+                  : `Perhatian: pengeluaran tahun ini melebihi pemasukan sebesar ${formatIDR(Math.abs(yearTotals.netCashflow))}.`}
+                {'\n'}Rata-rata keluar:{' '}
+                <Text style={styles.insightBold}>
+                  {formatIDR(yearTotals.avgMonthlyExpense)} / bulan
+                </Text>
+                .
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.listHeaderRow}>
+          <Text style={styles.listSectionTitle}>Rincian Tiap Bulan</Text>
+          <Text style={styles.listHint}>Ketuk bulan untuk lihat mingguan</Text>
+        </View>
+      </View>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingBox}>
+        <ActivityIndicator size="large" color={colors.brand.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <FlatList<MonthlyBreakdownItem>
+      data={monthsData}
+      keyExtractor={(item) => item.monthStr}
+      ListHeaderComponent={renderYearHeader}
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
+      contentContainerStyle={styles.listContent}
+      renderItem={({ item }) => {
+        const isExpanded = expandedMonthStr === item.monthStr;
+        const monthName = INDONESIAN_MONTHS[item.monthIndex] ?? '';
+        const hasData = item.totalIncome > 0 || item.totalExpense > 0;
+        const weeks = weeklyCache[item.monthStr] ?? [];
+
+        return (
+          <View style={styles.monthCard}>
+            <Pressable
+              onPress={() => void handleToggleMonth(item.monthStr)}
+              style={({ pressed }) => [
+                styles.monthHeader,
+                pressed && styles.monthHeaderPressed,
+              ]}
+            >
+              <View style={styles.monthTitleRow}>
+                <Text style={styles.monthName}>{monthName}</Text>
+                {isExpanded ? (
+                  <ChevronUp
+                    size={16}
+                    color={colors.text.secondary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                ) : (
+                  <ChevronDown
+                    size={16}
+                    color={colors.text.secondary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                )}
+              </View>
+
+              <View style={styles.monthColumns}>
+                <View style={styles.monthCol}>
+                  <Text style={styles.colLabel}>Masuk</Text>
+                  <Text
+                    style={[
+                      styles.colVal,
+                      hasData && item.totalIncome > 0
+                        ? { color: colors.semantic.income }
+                        : styles.mutedVal,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formatIDR(item.totalIncome)}
+                  </Text>
+                </View>
+
+                <View style={styles.monthCol}>
+                  <Text style={styles.colLabel}>Keluar</Text>
+                  <Text
+                    style={[
+                      styles.colVal,
+                      hasData && item.totalExpense > 0
+                        ? { color: colors.semantic.expense }
+                        : styles.mutedVal,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formatIDR(item.totalExpense)}
+                  </Text>
+                </View>
+
+                <View style={styles.monthColRight}>
+                  <Text style={styles.colLabel}>Sisa</Text>
+                  <Text
+                    style={[
+                      styles.colVal,
+                      !hasData
+                        ? styles.mutedVal
+                        : item.netCashflow >= 0
+                          ? { color: colors.semantic.income }
+                          : { color: colors.semantic.expense },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formatIDR(item.netCashflow, { showSign: true })}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+
+            {isExpanded ? (
+              <View style={styles.weeklyContainer}>
+                {weeks.map((week) => (
+                  <View key={week.weekNumber} style={styles.weekRow}>
+                    <Text style={styles.weekLabel}>{week.label}</Text>
+                    <View style={styles.weekAmounts}>
+                      {week.totalIncome > 0 ? (
+                        <Text style={styles.weekIncome}>
+                          +{formatIDR(week.totalIncome).replace('Rp ', 'Rp')}
+                        </Text>
+                      ) : null}
+                      {week.totalExpense > 0 ? (
+                        <Text style={styles.weekExpense}>
+                          -{formatIDR(week.totalExpense).replace('Rp ', 'Rp')}
+                        </Text>
+                      ) : null}
+                      {week.totalIncome === 0 && week.totalExpense === 0 ? (
+                        <Text style={styles.weekEmpty}>Rp 0</Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+
+                <Pressable
+                  onPress={() => onOpenMonthInDaily(item.monthStr)}
+                  style={styles.openDailyBtn}
+                >
+                  <Text style={styles.openDailyBtnText}>
+                    Lihat Catatan {monthName}
+                  </Text>
+                  <ArrowRight
+                    size={15}
+                    color={colors.brand.primary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        );
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: 96,
+  },
+  headerBlock: {
+    marginBottom: spacing.xs,
+  },
+  closingCard: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  closingTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  closingTitle: {
+    ...typography.screenTitle,
+    fontSize: 17,
+    color: colors.text.primary,
+  },
+  closingSubtitle: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  statusSurplus: {
+    backgroundColor: '#E8F3EE',
+  },
+  statusDeficit: {
+    backgroundColor: '#F9ECEA',
+  },
+  statusText: {
+    ...typography.bodyCaption,
+    fontWeight: '700',
+  },
+  closingRows: {
+    gap: spacing.xs + 2,
+  },
+  closingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  closingLabel: {
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.secondary,
+  },
+  closingVal: {
+    ...typography.amountRow,
+    fontSize: 14,
+  },
+  closingNetRow: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.default,
+  },
+  closingNetLabel: {
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  closingNetVal: {
+    ...typography.amountRow,
+    fontSize: 16,
+  },
+  insightBox: {
+    marginTop: spacing.md,
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.input,
+    padding: spacing.md,
+  },
+  insightText: {
+    ...typography.bodyCaption,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.text.secondary,
+  },
+  insightBold: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    color: colors.text.primary,
+  },
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  listSectionTitle: {
+    ...typography.sectionHeader,
+    color: colors.text.primary,
+  },
+  listHint: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+  },
+  monthCard: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    marginBottom: spacing.sm,
+    overflow: 'hidden',
+  },
+  monthHeader: {
+    padding: spacing.md,
+  },
+  monthHeaderPressed: {
+    backgroundColor: colors.surface.subtle,
+  },
+  monthTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs + 2,
+  },
+  monthName: {
+    ...typography.bodyTitle,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  monthColumns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  monthCol: {
+    flex: 1,
+  },
+  monthColRight: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
+  colLabel: {
+    ...typography.bodyCaption,
+    fontSize: 11,
+    color: colors.text.secondary,
+  },
+  colVal: {
+    ...typography.amountRow,
+    fontSize: 13,
+    marginTop: 1,
+  },
+  mutedVal: {
+    color: colors.text.secondary,
+  },
+  weeklyContainer: {
+    backgroundColor: colors.surface.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+  },
+  weekLabel: {
+    ...typography.bodyCaption,
+    fontVariant: ['tabular-nums'],
+    color: colors.text.secondary,
+  },
+  weekAmounts: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  weekIncome: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: colors.semantic.income,
+  },
+  weekExpense: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: colors.semantic.expense,
+  },
+  weekEmpty: {
+    ...typography.bodyCaption,
+    fontVariant: ['tabular-nums'],
+    color: colors.text.secondary,
+  },
+  openDailyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.default,
+  },
+  openDailyBtnText: {
+    ...typography.bodyCaption,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand.primary,
+  },
+});

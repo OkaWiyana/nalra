@@ -1,0 +1,1975 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  ArrowLeft,
+  Calendar,
+  Camera,
+  Check,
+  ChevronDown,
+  ImagePlus,
+  Plus,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react-native';
+import { AccountFormModal } from '../components/AccountFormModal';
+import { CategoryFormModal } from '../components/CategoryFormModal';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { DatePickerModal } from '../components/DatePickerModal';
+import {
+  getTransactionTextSuggestions,
+  type TransactionTextSuggestions,
+} from '../database/queries';
+import type { RootStackParamList } from '../navigation/types';
+import { useFinanceStore } from '../store/useFinanceStore';
+import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import type { MindfulTag, TransactionType } from '../types/finance';
+import {
+  formatIDR,
+  formatIntegerCurrencyInput,
+  parseSplitCurrencyInput,
+  splitCurrencyAmount,
+} from '../utils/currency';
+import {
+  combineDateStrAndTime,
+  formatFullDate,
+  toDateStr,
+} from '../utils/date';
+import { resolveReceiptUri, saveReceiptImage } from '../utils/receipt';
+
+type FormRouteProp = RouteProp<RootStackParamList, 'TransactionForm'>;
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const TYPE_OPTIONS: ReadonlyArray<{ value: TransactionType; label: string }> = [
+  { value: 'expense', label: 'Pengeluaran' },
+  { value: 'income', label: 'Pemasukan' },
+  { value: 'transfer', label: 'Pindah Saldo' },
+];
+
+export function TransactionFormScreen() {
+  const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<FormRouteProp>();
+
+  const editingTx = route.params?.transaction;
+  const isEditing = Boolean(editingTx);
+
+  const accountGroups = useFinanceStore((s) => s.accountGroups);
+  const accounts = useFinanceStore((s) => s.accounts);
+  const categories = useFinanceStore((s) => s.categories);
+  const addTransaction = useFinanceStore((s) => s.addTransaction);
+  const editTransaction = useFinanceStore((s) => s.editTransaction);
+  const removeTransaction = useFinanceStore((s) => s.removeTransaction);
+
+  const [txType, setTxType] = useState<TransactionType>(
+    editingTx?.type ?? route.params?.initialType ?? 'expense'
+  );
+  const [amountText, setAmountText] = useState<string>(() =>
+    editingTx ? splitCurrencyAmount(editingTx.amount).intText : ''
+  );
+  const [centText, setCentText] = useState<string>(() =>
+    editingTx ? splitCurrencyAmount(editingTx.amount).centText : '00'
+  );
+  const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [dateStr, setDateStr] = useState<string>(
+    editingTx?.date_str ?? route.params?.initialDateStr ?? toDateStr(new Date())
+  );
+  const [accountId, setAccountId] = useState<number>(
+    editingTx?.account_id ?? accounts[0]?.id ?? 0
+  );
+  const [toAccountId, setToAccountId] = useState<number>(
+    editingTx?.to_account_id ?? accounts[1]?.id ?? 0
+  );
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
+    editingTx ? editingTx.category_id : null
+  );
+  const [title, setTitle] = useState<string>(editingTx?.title ?? '');
+  const [note, setNote] = useState<string>(editingTx?.note ?? '');
+  const [mindfulTag, setMindfulTag] = useState<MindfulTag | null>(
+    editingTx?.mindful_tag ?? null
+  );
+  const [receiptUri, setReceiptUri] = useState<string | null>(
+    editingTx?.receipt_uri ?? null
+  );
+
+  const [isDateModalOpen, setIsDateModalOpen] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [assetPickerTarget, setAssetPickerTarget] = useState<
+    'source' | 'dest' | null
+  >(null);
+  const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
+  const [pickerParentId, setPickerParentId] = useState<number | null>(null);
+  const [isReceiptPreviewOpen, setIsReceiptPreviewOpen] = useState(false);
+  const [isPickingImage, setIsPickingImage] = useState(false);
+  const [accountModalTarget, setAccountModalTarget] = useState<'source' | 'dest'>('source');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [textSuggestions, setTextSuggestions] =
+    useState<TransactionTextSuggestions>({ titles: [], notes: [] });
+  const [focusedTextField, setFocusedTextField] = useState<
+    'title' | 'note' | null
+  >(null);
+
+  useEffect(() => {
+    let active = true;
+    void getTransactionTextSuggestions()
+      .then((res) => {
+        if (active) {
+          setTextSuggestions(res);
+        }
+      })
+      .catch(() => {
+        // Abaikan jika gagal memuat saran teks
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredTitleSuggestions = useMemo(() => {
+    const q = title.trim().toLowerCase();
+    if (!q && focusedTextField !== 'title') {
+      return [];
+    }
+    return textSuggestions.titles
+      .filter((item) => {
+        const lower = item.toLowerCase();
+        if (!q) return true;
+        return lower.includes(q) && lower !== q;
+      })
+      .slice(0, 6);
+  }, [textSuggestions.titles, title, focusedTextField]);
+
+  const filteredNoteSuggestions = useMemo(() => {
+    const q = note.trim().toLowerCase();
+    if (!q && focusedTextField !== 'note') {
+      return [];
+    }
+    return textSuggestions.notes
+      .filter((item) => {
+        const lower = item.toLowerCase();
+        if (!q) return true;
+        return lower.includes(q) && lower !== q;
+      })
+      .slice(0, 6);
+  }, [textSuggestions.notes, note, focusedTextField]);
+
+  const categoryById = useMemo(() => {
+    const map = new Map<number, (typeof categories)[number]>();
+    for (const c of categories) {
+      map.set(c.id, c);
+    }
+    return map;
+  }, [categories]);
+
+  // Sync default account selection only for new transactions
+  useEffect(() => {
+    if (accounts.length > 0 && accountId === 0) {
+      setAccountId(accounts[0].id);
+    }
+    if (txType === 'transfer' && accounts.length > 1 && toAccountId === 0) {
+      const candidate = accounts.find((a) => a.id !== (accountId || accounts[0].id));
+      if (candidate) {
+        setToAccountId(candidate.id);
+      }
+    }
+  }, [accounts, accountId, toAccountId, txType]);
+
+  const activeCategoryType = txType === 'income' ? 'income' : 'expense';
+
+  const mainCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) => c.type === activeCategoryType && c.parent_id === null
+      ),
+    [categories, activeCategoryType]
+  );
+
+  const subCategoriesByParent = useMemo(() => {
+    const map = new Map<number, (typeof categories)[number][]>();
+    for (const c of categories) {
+      if (c.type === activeCategoryType && c.parent_id !== null) {
+        const list = map.get(c.parent_id) ?? [];
+        list.push(c);
+        map.set(c.parent_id, list);
+      }
+    }
+    return map;
+  }, [categories, activeCategoryType]);
+
+  const selectedCategory = useMemo(
+    () =>
+      selectedCategoryId !== null
+        ? (categoryById.get(selectedCategoryId) ?? null)
+        : null,
+    [categoryById, selectedCategoryId]
+  );
+
+  const selectedCategoryDisplay = useMemo(() => {
+    if (!selectedCategory) {
+      return isEditing ? 'Tanpa Kategori' : 'Pilih kategori';
+    }
+    if (selectedCategory.parent_id !== null) {
+      const parent = categoryById.get(selectedCategory.parent_id);
+      if (parent) {
+        return parent.sub_enabled === 1
+          ? `${parent.name} › ${selectedCategory.name}`
+          : parent.name;
+      }
+    }
+    return selectedCategory.name;
+  }, [selectedCategory, categoryById, isEditing]);
+
+  const selectedSourceAccount = useMemo(
+    () => accounts.find((a) => a.id === accountId) ?? null,
+    [accounts, accountId]
+  );
+
+  const selectedDestAccount = useMemo(
+    () => accounts.find((a) => a.id === toAccountId) ?? null,
+    [accounts, toAccountId]
+  );
+
+  const groupedAccounts = useMemo(() => {
+    const byGroup = new Map<number, (typeof accounts)[number][]>();
+    for (const acc of accounts) {
+      const list = byGroup.get(acc.group_id) ?? [];
+      list.push(acc);
+      byGroup.set(acc.group_id, list);
+    }
+    return accountGroups
+      .map((g) => ({ group: g, items: byGroup.get(g.id) ?? [] }))
+      .filter((entry) => entry.items.length > 0);
+  }, [accountGroups, accounts]);
+
+  const pickerParentCategory =
+    pickerParentId !== null ? (categoryById.get(pickerParentId) ?? null) : null;
+  const pickerSubCategories =
+    pickerParentId !== null ? (subCategoriesByParent.get(pickerParentId) ?? []) : [];
+
+  const handleTypeChange = (nextType: TransactionType) => {
+    setTxType(nextType);
+    setErrorMsg(null);
+
+    if (nextType === 'transfer') {
+      if (toAccountId === 0 && accounts.length > 1) {
+        const candidate = accounts.find((a) => a.id !== accountId);
+        if (candidate) {
+          setToAccountId(candidate.id);
+        }
+      }
+      return;
+    }
+
+    const nextCatType = nextType === 'income' ? 'income' : 'expense';
+    const currentCat =
+      selectedCategoryId !== null ? categoryById.get(selectedCategoryId) : null;
+    if (!currentCat || currentCat.type !== nextCatType) {
+      setSelectedCategoryId(null);
+    }
+  };
+
+  const handleAmountChange = (raw: string) => {
+    if (raw.includes(',')) {
+      const [intPart] = raw.split(',');
+      setAmountText(formatIntegerCurrencyInput(intPart ?? ''));
+      centInputRef.current?.focus();
+      return;
+    }
+    setAmountText(formatIntegerCurrencyInput(raw));
+  };
+
+  const handleCentChange = (raw: string) => {
+    setCentText(raw.replace(/[^0-9]/g, '').slice(0, 2));
+  };
+
+  const handleCentBlur = () => {
+    setCentText((prev) => {
+      const digits = prev.replace(/[^0-9]/g, '');
+      if (!digits) return '00';
+      return digits.padEnd(2, '0').slice(0, 2);
+    });
+  };
+
+  const handleOpenQuickAccount = (target: 'source' | 'dest') => {
+    setAccountModalTarget(target);
+    setIsAccountModalOpen(true);
+  };
+
+  const handleAccountCreated = (newId: number) => {
+    if (accountModalTarget === 'dest') {
+      setToAccountId(newId);
+    } else {
+      setAccountId(newId);
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    if (isPickingImage) {
+      return;
+    }
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Izin Galeri Diperlukan',
+          'Izinkan akses galeri agar Anda dapat melampirkan foto bukti nota.'
+        );
+        return;
+      }
+
+      setIsPickingImage(true);
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets.length > 0) {
+        const asset = result.assets[0];
+        const savedPath = await saveReceiptImage(asset.uri, asset.base64);
+        setReceiptUri(savedPath);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Gagal Memilih Gambar',
+        error instanceof Error ? error.message : 'Tidak dapat memuat gambar dari galeri.'
+      );
+    } finally {
+      setIsPickingImage(false);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    if (isPickingImage) {
+      return;
+    }
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Izin Kamera Diperlukan',
+          'Izinkan akses kamera agar Anda dapat memotret struk atau bukti transaksi.'
+        );
+        return;
+      }
+
+      setIsPickingImage(true);
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets.length > 0) {
+        const asset = result.assets[0];
+        const savedPath = await saveReceiptImage(asset.uri, asset.base64);
+        setReceiptUri(savedPath);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Gagal Mengambil Foto',
+        error instanceof Error ? error.message : 'Kamera tidak dapat digunakan.'
+      );
+    } finally {
+      setIsPickingImage(false);
+    }
+  };
+
+  const handleSave = async () => {
+    const numericAmount = parseSplitCurrencyInput(amountText, centText);
+    if (numericAmount <= 0) {
+      setErrorMsg('Masukkan nominal transaksi lebih dari Rp 0.');
+      return;
+    }
+    if (!accountId) {
+      setErrorMsg('Pilih atau buat minimal satu aset terlebih dahulu.');
+      return;
+    }
+    if (
+      txType !== 'transfer' &&
+      selectedCategoryId === null &&
+      !isEditing &&
+      mainCategories.length > 0
+    ) {
+      setErrorMsg('Pilih kategori terlebih dahulu.');
+      return;
+    }
+    if (txType === 'transfer') {
+      if (!toAccountId) {
+        setErrorMsg('Pilih aset tujuan untuk pindah saldo.');
+        return;
+      }
+      if (toAccountId === accountId) {
+        setErrorMsg('Aset asal dan aset tujuan harus berbeda.');
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const timestamp = combineDateStrAndTime(dateStr, editingTx?.timestamp);
+      const payload = {
+        type: txType,
+        account_id: accountId,
+        to_account_id: txType === 'transfer' ? toAccountId : null,
+        category_id: txType === 'transfer' ? null : selectedCategoryId,
+        amount: numericAmount,
+        title: title.trim() || null,
+        note: note.trim() || null,
+        mindful_tag: txType === 'expense' ? mindfulTag : null,
+        receipt_uri: receiptUri,
+        date_str: dateStr,
+        timestamp,
+      };
+
+      if (editingTx) {
+        await editTransaction(editingTx.id, payload);
+      } else {
+        await addTransaction(payload);
+      }
+      navigation.goBack();
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : 'Gagal menyimpan transaksi.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = () => {
+    if (!editingTx) {
+      return;
+    }
+
+    Alert.alert(
+      'Hapus Transaksi',
+      'Transaksi ini akan dihapus dan saldo aset terkait akan dikembalikan. Lanjutkan?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setIsSubmitting(true);
+              try {
+                await removeTransaction(editingTx.id);
+                navigation.goBack();
+              } catch (error) {
+                setErrorMsg(
+                  error instanceof Error
+                    ? error.message
+                    : 'Gagal menghapus transaksi.'
+                );
+                setIsSubmitting(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
+
+  const accentColor =
+    txType === 'income'
+      ? colors.semantic.income
+      : txType === 'expense'
+        ? colors.semantic.expense
+        : colors.semantic.transfer;
+
+  const resolvedPreviewUri = resolveReceiptUri(receiptUri);
+
+  // Jika transaksi edit punya kategori dari tipe berbeda atau tanpa kategori
+  const hasMismatchedTypeCategory =
+    selectedCategory !== null && selectedCategory.type !== activeCategoryType;
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.headerIconButton}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Tutup"
+        >
+          <X
+            size={22}
+            color={colors.text.primary}
+            strokeWidth={layout.iconStrokeWidth}
+          />
+        </Pressable>
+
+        <Text style={styles.headerTitle}>
+          {isEditing ? 'Edit Transaksi' : 'Catat Transaksi'}
+        </Text>
+
+        {isEditing ? (
+          <Pressable
+            onPress={handleDelete}
+            style={styles.headerIconButton}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Hapus transaksi"
+          >
+            <Trash2
+              size={20}
+              color={colors.semantic.expense}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+        ) : (
+          <View style={styles.headerIconPlaceholder} />
+        )}
+      </View>
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Segmented Control: Pengeluaran | Pemasukan | Pindah Saldo */}
+          <View style={styles.segmentedControl}>
+            {TYPE_OPTIONS.map((option) => {
+              const active = txType === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => handleTypeChange(option.value)}
+                  style={[
+                    styles.segmentItem,
+                    active && styles.segmentItemActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Input Nominal Besar */}
+          <View style={styles.amountCard}>
+            <Text style={styles.fieldLabel}>Nominal (Rupiah)</Text>
+            <Pressable
+              onPress={() => intInputRef.current?.focus()}
+              style={styles.amountInputRow}
+            >
+              <Text style={[styles.currencyPrefix, { color: accentColor }]}>
+                Rp
+              </Text>
+              <TextInput
+                ref={intInputRef}
+                value={amountText}
+                onChangeText={handleAmountChange}
+                placeholder="0"
+                placeholderTextColor={colors.border.default}
+                keyboardType="decimal-pad"
+                style={[styles.amountInput, { color: accentColor }]}
+                autoFocus={!isEditing}
+              />
+              <Text
+                style={[
+                  styles.amountCentComma,
+                  {
+                    color: amountText ? accentColor : colors.text.secondary,
+                  },
+                ]}
+              >
+                ,
+              </Text>
+              <TextInput
+                ref={centInputRef}
+                value={centText}
+                onChangeText={handleCentChange}
+                onBlur={handleCentBlur}
+                placeholder="00"
+                placeholderTextColor={colors.border.default}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+                style={[
+                  styles.amountCentInput,
+                  {
+                    color: amountText ? accentColor : colors.text.secondary,
+                  },
+                ]}
+              />
+            </Pressable>
+          </View>
+
+          {/* Pemilih Tanggal */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Tanggal</Text>
+            <Pressable
+              onPress={() => setIsDateModalOpen(true)}
+              style={({ pressed }) => [
+                styles.dateButton,
+                pressed && styles.dateButtonPressed,
+              ]}
+            >
+              <Calendar
+                size={18}
+                color={colors.brand.primary}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+              <Text style={styles.dateButtonText}>{formatFullDate(dateStr)}</Text>
+            </Pressable>
+          </View>
+
+          {/* Pemilih Aset (Selector Card Ringkas -> Bottom Sheet) */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>
+              {txType === 'transfer' ? 'Dari Aset' : 'Sumber Dana (Aset)'}
+            </Text>
+
+            {accounts.length === 0 ? (
+              <Pressable
+                onPress={() => handleOpenQuickAccount('source')}
+                style={styles.emptyNotice}
+              >
+                <Text style={styles.emptyNoticeText}>
+                  Belum ada aset. Ketuk di sini untuk menambahkan sumber dana pertama Anda.
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => setAssetPickerTarget('source')}
+                style={({ pressed }) => [
+                  styles.selectorCard,
+                  pressed && styles.dateButtonPressed,
+                ]}
+              >
+                <View style={styles.selectorIconBadge}>
+                  <Wallet
+                    size={18}
+                    color={colors.brand.primary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </View>
+                <View style={styles.selectorTextBlock}>
+                  <Text style={styles.selectorTitle} numberOfLines={1}>
+                    {selectedSourceAccount
+                      ? selectedSourceAccount.name
+                      : 'Pilih sumber dana'}
+                  </Text>
+                  <Text style={styles.selectorSubtitle} numberOfLines={1}>
+                    {selectedSourceAccount
+                      ? `${selectedSourceAccount.group_name} • ${formatIDR(selectedSourceAccount.balance)}`
+                      : 'Ketuk untuk memilih aset'}
+                  </Text>
+                </View>
+                <ChevronDown
+                  size={18}
+                  color={colors.text.secondary}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Pemilih Aset Tujuan untuk Pindah Saldo */}
+          {txType === 'transfer' ? (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.fieldLabel}>Ke Aset Tujuan</Text>
+
+              {accounts.length < 2 ? (
+                <Pressable
+                  onPress={() => handleOpenQuickAccount('dest')}
+                  style={styles.emptyNotice}
+                >
+                  <Text style={styles.emptyNoticeText}>
+                    Tambahkan minimal 2 aset untuk memindahkan saldo antar-aset. Ketuk untuk menambah.
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => setAssetPickerTarget('dest')}
+                  style={({ pressed }) => [
+                    styles.selectorCard,
+                    pressed && styles.dateButtonPressed,
+                  ]}
+                >
+                  <View style={styles.selectorIconBadge}>
+                    <Wallet
+                      size={18}
+                      color={colors.semantic.transfer}
+                      strokeWidth={layout.iconStrokeWidth}
+                    />
+                  </View>
+                  <View style={styles.selectorTextBlock}>
+                    <Text style={styles.selectorTitle} numberOfLines={1}>
+                      {selectedDestAccount
+                        ? selectedDestAccount.name
+                        : 'Pilih aset tujuan'}
+                    </Text>
+                    <Text style={styles.selectorSubtitle} numberOfLines={1}>
+                      {selectedDestAccount
+                        ? `${selectedDestAccount.group_name} • ${formatIDR(selectedDestAccount.balance)}`
+                        : 'Ketuk untuk memilih aset tujuan'}
+                    </Text>
+                  </View>
+                  <ChevronDown
+                    size={18}
+                    color={colors.text.secondary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              )}
+            </View>
+          ) : null}
+
+          {/* Pemilih Kategori (Selector Card Ringkas -> Bottom Sheet) */}
+          {txType !== 'transfer' ? (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.fieldLabel}>
+                Kategori {txType === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+              </Text>
+
+              <Pressable
+                onPress={() => {
+                  setPickerParentId(null);
+                  setIsCategoryPickerOpen(true);
+                }}
+                style={({ pressed }) => [
+                  styles.selectorCard,
+                  pressed && styles.dateButtonPressed,
+                ]}
+              >
+                <View style={styles.selectorIconBadge}>
+                  <CategoryIcon
+                    name={selectedCategory?.icon ?? 'Tag'}
+                    size={18}
+                    color={colors.brand.primary}
+                  />
+                </View>
+                <View style={styles.selectorTextBlock}>
+                  <Text
+                    style={[
+                      styles.selectorTitle,
+                      !selectedCategory &&
+                        !isEditing &&
+                        styles.selectorPlaceholder,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {selectedCategoryDisplay}
+                  </Text>
+                  <Text style={styles.selectorSubtitle} numberOfLines={1}>
+                    {hasMismatchedTypeCategory && selectedCategory
+                      ? `Tipe berbeda (${selectedCategory.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}) • Ketuk untuk ubah`
+                      : selectedCategory
+                        ? 'Ketuk untuk mengubah kategori'
+                        : 'Ketuk untuk memilih kategori'}
+                  </Text>
+                </View>
+                <ChevronDown
+                  size={18}
+                  color={colors.text.secondary}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Judul & Catatan */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Judul / Keterangan</Text>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              onFocus={() => setFocusedTextField('title')}
+              onBlur={() =>
+                setFocusedTextField((prev) => (prev === 'title' ? null : prev))
+              }
+              placeholder={
+                txType === 'transfer'
+                  ? 'Contoh: Tarik tunai ATM / Top up'
+                  : 'Contoh: Makan siang warteg'
+              }
+              placeholderTextColor={colors.text.secondary}
+              style={styles.textInput}
+            />
+            {filteredTitleSuggestions.length > 0 ? (
+              <View style={styles.suggestionsBlock}>
+                <Text style={styles.suggestionsHint}>
+                  Pernah diketik (ketuk untuk isi):
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={styles.suggestionsRow}
+                >
+                  {filteredTitleSuggestions.map((suggestion) => (
+                    <Pressable
+                      key={suggestion}
+                      onPress={() => setTitle(suggestion)}
+                      style={({ pressed }) => [
+                        styles.suggestionChip,
+                        pressed && styles.suggestionChipPressed,
+                      ]}
+                    >
+                      <Text style={styles.suggestionChipText} numberOfLines={1}>
+                        {suggestion}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Catatan (Opsional)</Text>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              onFocus={() => setFocusedTextField('note')}
+              onBlur={() =>
+                setFocusedTextField((prev) => (prev === 'note' ? null : prev))
+              }
+              placeholder="Tambahkan detail transaksi..."
+              placeholderTextColor={colors.text.secondary}
+              style={[styles.textInput, styles.noteInput]}
+              multiline
+              textAlignVertical="top"
+            />
+            {filteredNoteSuggestions.length > 0 ? (
+              <View style={styles.suggestionsBlock}>
+                <Text style={styles.suggestionsHint}>
+                  Catatan sebelumnya (ketuk untuk isi):
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={styles.suggestionsRow}
+                >
+                  {filteredNoteSuggestions.map((suggestion) => (
+                    <Pressable
+                      key={suggestion}
+                      onPress={() => setNote(suggestion)}
+                      style={({ pressed }) => [
+                        styles.suggestionChip,
+                        pressed && styles.suggestionChipPressed,
+                      ]}
+                    >
+                      <Text style={styles.suggestionChipText} numberOfLines={1}>
+                        {suggestion}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Bukti Nota / Foto */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Bukti Nota / Foto (Opsional)</Text>
+            {resolvedPreviewUri ? (
+              <View style={styles.receiptCard}>
+                <Pressable
+                  onPress={() => setIsReceiptPreviewOpen(true)}
+                  style={styles.receiptImageTap}
+                >
+                  <Image
+                    source={{ uri: resolvedPreviewUri }}
+                    style={styles.receiptThumbnail}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.receiptInfo}>
+                    <Text style={styles.receiptTitle}>Bukti Nota Terlampir</Text>
+                    <Text style={styles.receiptSubtitle}>
+                      Ketuk gambar untuk memperbesar
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={() => setReceiptUri(null)}
+                  hitSlop={8}
+                  style={styles.removeReceiptBtn}
+                >
+                  <Trash2
+                    size={18}
+                    color={colors.semantic.expense}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.receiptActionRow}>
+                <Pressable
+                  onPress={() => void handlePickFromGallery()}
+                  disabled={isPickingImage}
+                  style={({ pressed }) => [
+                    styles.receiptPickBtn,
+                    pressed && styles.dateButtonPressed,
+                  ]}
+                >
+                  <ImagePlus
+                    size={18}
+                    color={colors.brand.primary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                  <Text style={styles.receiptPickText}>Pilih dari Galeri</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => void handleTakePhoto()}
+                  disabled={isPickingImage}
+                  style={({ pressed }) => [
+                    styles.receiptPickBtn,
+                    pressed && styles.dateButtonPressed,
+                  ]}
+                >
+                  <Camera
+                    size={18}
+                    color={colors.brand.primary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                  <Text style={styles.receiptPickText}>Ambil Foto</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+
+          {txType === 'expense' ? (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.fieldLabel}>Jenis Kebutuhan (Opsional)</Text>
+              <View style={styles.tagRow}>
+                {(
+                  [
+                    { value: 'need', label: 'Kebutuhan' },
+                    { value: 'want', label: 'Keinginan' },
+                  ] as const
+                ).map((item) => {
+                  const active = mindfulTag === item.value;
+                  return (
+                    <Pressable
+                      key={item.value}
+                      onPress={() =>
+                        setMindfulTag((prev) =>
+                          prev === item.value ? null : item.value
+                        )
+                      }
+                      style={[
+                        styles.mindfulChip,
+                        active && styles.mindfulChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.mindfulChipText,
+                          active && styles.mindfulChipTextActive,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <Pressable
+            onPress={() => void handleSave()}
+            disabled={isSubmitting}
+            style={({ pressed }) => [
+              styles.saveButton,
+              pressed && styles.saveButtonPressed,
+              isSubmitting && styles.saveButtonDisabled,
+            ]}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color={colors.text.onPrimary} />
+            ) : (
+              <Text style={styles.saveButtonText}>
+                {isEditing ? 'Simpan Perubahan' : 'Simpan Transaksi'}
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+
+      <DatePickerModal
+        visible={isDateModalOpen}
+        selectedDateStr={dateStr}
+        onSelect={setDateStr}
+        onClose={() => setIsDateModalOpen(false)}
+      />
+
+      <AccountFormModal
+        visible={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        onCreated={handleAccountCreated}
+      />
+
+      <CategoryFormModal
+        visible={isCategoryModalOpen}
+        defaultType={activeCategoryType}
+        onClose={() => setIsCategoryModalOpen(false)}
+        onSaved={(newCatId) => setSelectedCategoryId(newCatId)}
+      />
+
+      {/* Bottom Sheet Pemilih Aset */}
+      <Modal
+        visible={assetPickerTarget !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAssetPickerTarget(null)}
+      >
+        <View style={styles.pickerBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAssetPickerTarget(null)}
+          />
+          <View style={styles.pickerSheet}>
+            <View style={styles.pickerHeader}>
+              <Text style={styles.pickerTitle}>
+                {assetPickerTarget === 'dest'
+                  ? 'Pilih Aset Tujuan'
+                  : txType === 'transfer'
+                    ? 'Pilih Aset Asal'
+                    : 'Pilih Sumber Dana'}
+              </Text>
+              <View style={styles.inlineActionGroup}>
+                <Pressable
+                  onPress={() => {
+                    const target = assetPickerTarget ?? 'source';
+                    setAssetPickerTarget(null);
+                    handleOpenQuickAccount(target);
+                  }}
+                  style={styles.inlineAddButton}
+                >
+                  <Plus
+                    size={14}
+                    color={colors.brand.primary}
+                    strokeWidth={2.2}
+                  />
+                  <Text style={styles.inlineAddText}>Tambah Aset</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setAssetPickerTarget(null)}
+                  hitSlop={8}
+                  style={styles.pickerCloseBtn}
+                >
+                  <X
+                    size={20}
+                    color={colors.text.secondary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {groupedAccounts.map(({ group, items }) => (
+                <View key={group.id} style={styles.pickerGroupBlock}>
+                  <Text style={styles.pickerGroupTitle}>{group.name}</Text>
+                  <View style={styles.pickerGroupCard}>
+                    {items.map((acc, index) => {
+                      const isDest = assetPickerTarget === 'dest';
+                      const isSelected = isDest
+                        ? toAccountId === acc.id
+                        : accountId === acc.id;
+                      const isDisabled = isDest && acc.id === accountId;
+
+                      return (
+                        <Pressable
+                          key={acc.id}
+                          disabled={isDisabled}
+                          onPress={() => {
+                            if (isDest) {
+                              setToAccountId(acc.id);
+                            } else {
+                              setAccountId(acc.id);
+                            }
+                            setAssetPickerTarget(null);
+                          }}
+                          style={({ pressed }) => [
+                            styles.pickerAccountRow,
+                            index < items.length - 1 &&
+                              styles.pickerAccountRowBorder,
+                            isSelected && styles.pickerAccountRowSelected,
+                            isDisabled && styles.accountChipDisabled,
+                            pressed && !isDisabled && styles.dateButtonPressed,
+                          ]}
+                        >
+                          <View style={styles.pickerAccountInfo}>
+                            <Text style={styles.pickerAccountName}>
+                              {acc.name}
+                            </Text>
+                            {acc.note ? (
+                              <Text
+                                style={styles.pickerAccountNote}
+                                numberOfLines={1}
+                              >
+                                {acc.note}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text
+                            style={[
+                              styles.pickerAccountBalance,
+                              acc.balance < 0 && {
+                                color: colors.semantic.expense,
+                              },
+                            ]}
+                          >
+                            {formatIDR(acc.balance)}
+                          </Text>
+                          {isSelected ? (
+                            <Check
+                              size={17}
+                              color={colors.brand.primary}
+                              strokeWidth={2.4}
+                            />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bottom Sheet Pemilih Kategori */}
+      <Modal
+        visible={isCategoryPickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsCategoryPickerOpen(false)}
+      >
+        <View style={styles.pickerBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setIsCategoryPickerOpen(false)}
+          />
+          <View style={styles.pickerSheet}>
+            <View style={styles.pickerHeader}>
+              <View style={styles.pickerTitleLeft}>
+                {pickerParentCategory ? (
+                  <Pressable
+                    onPress={() => setPickerParentId(null)}
+                    hitSlop={8}
+                    style={styles.pickerBackBtn}
+                  >
+                    <ArrowLeft
+                      size={18}
+                      color={colors.brand.primary}
+                      strokeWidth={layout.iconStrokeWidth}
+                    />
+                  </Pressable>
+                ) : null}
+                <Text style={styles.pickerTitle} numberOfLines={1}>
+                  {pickerParentCategory
+                    ? pickerParentCategory.name
+                    : `Pilih Kategori ${txType === 'income' ? 'Pemasukan' : 'Pengeluaran'}`}
+                </Text>
+              </View>
+
+              <View style={styles.inlineActionGroup}>
+                <Pressable
+                  onPress={() => {
+                    setIsCategoryPickerOpen(false);
+                    navigation.navigate('Categories');
+                  }}
+                  style={styles.inlineAddButton}
+                >
+                  <Text style={styles.inlineSecondaryText}>Kelola</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setIsCategoryPickerOpen(false);
+                    setIsCategoryModalOpen(true);
+                  }}
+                  style={styles.inlineAddButton}
+                >
+                  <Plus
+                    size={14}
+                    color={colors.brand.primary}
+                    strokeWidth={2.2}
+                  />
+                  <Text style={styles.inlineAddText}>Buat</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setIsCategoryPickerOpen(false)}
+                  hitSlop={8}
+                  style={styles.pickerCloseBtn}
+                >
+                  <X
+                    size={20}
+                    color={colors.text.secondary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {pickerParentCategory ? (
+                <View style={styles.subPickerList}>
+                  <Pressable
+                    onPress={() => {
+                      setSelectedCategoryId(pickerParentCategory.id);
+                      setPickerParentId(null);
+                      setIsCategoryPickerOpen(false);
+                    }}
+                    style={[
+                      styles.subPickerRow,
+                      selectedCategoryId === pickerParentCategory.id &&
+                        styles.subPickerRowSelected,
+                    ]}
+                  >
+                    <View style={styles.selectorIconBadge}>
+                      <CategoryIcon
+                        name={pickerParentCategory.icon}
+                        size={17}
+                        color={colors.brand.primary}
+                      />
+                    </View>
+                    <Text style={styles.subPickerName}>
+                      Umum ({pickerParentCategory.name})
+                    </Text>
+                    {selectedCategoryId === pickerParentCategory.id ? (
+                      <Check
+                        size={17}
+                        color={colors.brand.primary}
+                        strokeWidth={2.4}
+                      />
+                    ) : null}
+                  </Pressable>
+
+                  {pickerSubCategories.map((sub) => {
+                    const active = selectedCategoryId === sub.id;
+                    return (
+                      <Pressable
+                        key={sub.id}
+                        onPress={() => {
+                          setSelectedCategoryId(sub.id);
+                          setPickerParentId(null);
+                          setIsCategoryPickerOpen(false);
+                        }}
+                        style={[
+                          styles.subPickerRow,
+                          active && styles.subPickerRowSelected,
+                        ]}
+                      >
+                        <View style={styles.selectorIconBadge}>
+                          <CategoryIcon
+                            name={sub.icon || pickerParentCategory.icon}
+                            size={17}
+                            color={colors.brand.primary}
+                          />
+                        </View>
+                        <Text style={styles.subPickerName}>{sub.name}</Text>
+                        {active ? (
+                          <Check
+                            size={17}
+                            color={colors.brand.primary}
+                            strokeWidth={2.4}
+                          />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : mainCategories.length === 0 ? (
+                <Pressable
+                  onPress={() => {
+                    setIsCategoryPickerOpen(false);
+                    setIsCategoryModalOpen(true);
+                  }}
+                  style={styles.emptyNotice}
+                >
+                  <Text style={styles.emptyNoticeText}>
+                    Belum ada kategori tersedia. Ketuk untuk membuat kategori baru.
+                  </Text>
+                </Pressable>
+              ) : (
+                <View style={styles.categoryGrid}>
+                  {mainCategories.map((cat) => {
+                    const childList = subCategoriesByParent.get(cat.id) ?? [];
+                    const isSelected =
+                      selectedCategoryId === cat.id ||
+                      selectedCategory?.parent_id === cat.id;
+
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => {
+                          if (cat.sub_enabled === 1 && childList.length > 0) {
+                            setPickerParentId(cat.id);
+                            return;
+                          }
+                          setSelectedCategoryId(cat.id);
+                          setIsCategoryPickerOpen(false);
+                        }}
+                        style={[
+                          styles.categoryTile,
+                          isSelected && styles.categoryTileSelected,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.categoryIconCircle,
+                            isSelected && styles.categoryIconCircleSelected,
+                          ]}
+                        >
+                          <CategoryIcon
+                            name={cat.icon}
+                            size={18}
+                            color={
+                              isSelected
+                                ? colors.text.onPrimary
+                                : colors.brand.primary
+                            }
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            styles.categoryTileText,
+                            isSelected && styles.categoryTileTextSelected,
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {cat.name}
+                        </Text>
+                        {cat.sub_enabled === 1 && childList.length > 0 ? (
+                          <Text style={styles.categorySubCount}>
+                            {childList.length} sub ›
+                          </Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={isReceiptPreviewOpen && Boolean(resolvedPreviewUri)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsReceiptPreviewOpen(false)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable
+            onPress={() => setIsReceiptPreviewOpen(false)}
+            style={styles.previewCloseBtn}
+          >
+            <X size={24} color="#FFFFFF" strokeWidth={2.2} />
+          </Pressable>
+          {resolvedPreviewUri ? (
+            <Image
+              source={{ uri: resolvedPreviewUri }}
+              style={styles.previewImage}
+              resizeMode="contain"
+            />
+          ) : null}
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.surface.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.default,
+    backgroundColor: colors.surface.card,
+  },
+  headerIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIconPlaceholder: {
+    width: 36,
+    height: 36,
+  },
+  headerTitle: {
+    ...typography.screenTitle,
+    fontSize: 18,
+    color: colors.text.primary,
+  },
+  scrollContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing['2xl'],
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    padding: 4,
+    marginBottom: spacing.lg,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.input - 2,
+    alignItems: 'center',
+  },
+  segmentItemActive: {
+    backgroundColor: colors.brand.primary,
+  },
+  segmentText: {
+    ...typography.bodyCaption,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  segmentTextActive: {
+    color: colors.text.onPrimary,
+  },
+  amountCard: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  amountInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  currencyPrefix: {
+    fontSize: 22,
+    fontWeight: '700',
+    marginRight: spacing.sm,
+  },
+  amountInput: {
+    minWidth: 26,
+    flexShrink: 1,
+    ...typography.displayAmount,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  amountCentComma: {
+    ...typography.displayAmount,
+    marginLeft: 1,
+  },
+  amountCentInput: {
+    width: 44,
+    ...typography.displayAmount,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  sectionBlock: {
+    marginBottom: spacing.lg,
+  },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  fieldLabel: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    marginBottom: spacing.xs,
+  },
+  inlineActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  inlineAddButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+    paddingHorizontal: spacing.xs,
+  },
+  inlineSecondaryText: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  inlineAddText: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    color: colors.brand.primary,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  dateButtonPressed: {
+    backgroundColor: colors.surface.subtle,
+  },
+  dateButtonText: {
+    ...typography.bodyTitle,
+    color: colors.text.primary,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  emptyNotice: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.brand.accent,
+    padding: spacing.md,
+  },
+  emptyNoticeText: {
+    ...typography.bodyCaption,
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  accountChipDisabled: {
+    opacity: 0.4,
+  },
+  selectorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md - 2,
+  },
+  selectorIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#EDF2EF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectorTextBlock: {
+    flex: 1,
+  },
+  selectorTitle: {
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  selectorPlaceholder: {
+    fontWeight: '500',
+    color: colors.text.secondary,
+  },
+  selectorSubtitle: {
+    ...typography.bodyCaption,
+    fontVariant: ['tabular-nums'],
+    color: colors.text.secondary,
+    marginTop: 1,
+  },
+  pickerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 28, 25, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    maxHeight: '78%',
+    backgroundColor: colors.surface.card,
+    borderTopLeftRadius: radius.card + 4,
+    borderTopRightRadius: radius.card + 4,
+    padding: spacing.xl,
+    borderTopWidth: 1,
+    borderColor: colors.border.default,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  pickerTitleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flex: 1,
+  },
+  pickerBackBtn: {
+    padding: 4,
+  },
+  pickerTitle: {
+    ...typography.screenTitle,
+    fontSize: 17,
+    color: colors.text.primary,
+    flexShrink: 1,
+  },
+  pickerCloseBtn: {
+    padding: 4,
+  },
+  pickerGroupBlock: {
+    marginBottom: spacing.md,
+  },
+  pickerGroupTitle: {
+    ...typography.bodyCaption,
+    fontWeight: '700',
+    color: colors.text.secondary,
+    marginBottom: spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  pickerGroupCard: {
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    overflow: 'hidden',
+  },
+  pickerAccountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  pickerAccountRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.default,
+  },
+  pickerAccountRowSelected: {
+    backgroundColor: '#EDF2EF',
+  },
+  pickerAccountInfo: {
+    flex: 1,
+  },
+  pickerAccountName: {
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  pickerAccountNote: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    marginTop: 1,
+  },
+  pickerAccountBalance: {
+    ...typography.amountRow,
+    fontSize: 13,
+    color: colors.text.primary,
+  },
+  subPickerList: {
+    gap: spacing.xs,
+  },
+  subPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  subPickerRowSelected: {
+    backgroundColor: '#EDF2EF',
+    borderColor: colors.brand.primary,
+  },
+  subPickerName: {
+    flex: 1,
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  categorySubCount: {
+    ...typography.bodyCaption,
+    fontSize: 10,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  categoryTile: {
+    width: '31.5%',
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+  },
+  categoryTileSelected: {
+    borderColor: colors.brand.primary,
+    backgroundColor: '#EDF2EF',
+  },
+  categoryIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  categoryIconCircleSelected: {
+    backgroundColor: colors.brand.primary,
+  },
+  categoryTileText: {
+    ...typography.bodyCaption,
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  categoryTileTextSelected: {
+    fontWeight: '700',
+    color: colors.brand.primary,
+  },
+  textInput: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    ...typography.bodyTitle,
+    color: colors.text.primary,
+  },
+  noteInput: {
+    minHeight: 80,
+  },
+  suggestionsBlock: {
+    marginTop: spacing.xs + 2,
+  },
+  suggestionsHint: {
+    ...typography.bodyCaption,
+    fontSize: 11,
+    color: colors.text.secondary,
+    marginBottom: 4,
+  },
+  suggestionsRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+  suggestionChip: {
+    backgroundColor: colors.surface.subtle,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    maxWidth: 220,
+  },
+  suggestionChipPressed: {
+    backgroundColor: '#EDF2EF',
+    borderColor: colors.brand.primary,
+  },
+  suggestionChipText: {
+    ...typography.bodyCaption,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.brand.primary,
+  },
+  receiptActionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  receiptPickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
+  receiptPickText: {
+    ...typography.bodyCaption,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand.primary,
+  },
+  receiptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    padding: spacing.sm,
+  },
+  receiptImageTap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  receiptThumbnail: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: colors.surface.subtle,
+  },
+  receiptInfo: {
+    flex: 1,
+  },
+  receiptTitle: {
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.primary,
+  },
+  receiptSubtitle: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  removeReceiptBtn: {
+    padding: spacing.sm,
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  previewCloseBtn: {
+    position: 'absolute',
+    top: 48,
+    right: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewImage: {
+    width: '100%',
+    height: '80%',
+  },
+  tagRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  mindfulChip: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface.card,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+  },
+  mindfulChipActive: {
+    backgroundColor: colors.brand.primary,
+    borderColor: colors.brand.primary,
+  },
+  mindfulChipText: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  mindfulChipTextActive: {
+    color: colors.text.onPrimary,
+  },
+  errorText: {
+    ...typography.bodyCaption,
+    fontSize: 13,
+    color: colors.semantic.expense,
+    marginTop: spacing.xs,
+  },
+  footer: {
+    padding: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.default,
+    backgroundColor: colors.surface.card,
+  },
+  saveButton: {
+    backgroundColor: colors.brand.primary,
+    borderRadius: radius.button,
+    paddingVertical: spacing.md + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveButtonPressed: {
+    backgroundColor: colors.brand.primaryDark,
+  },
+  saveButtonDisabled: {
+    opacity: 0.65,
+  },
+  saveButtonText: {
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.onPrimary,
+  },
+});

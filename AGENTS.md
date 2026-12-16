@@ -1,41 +1,67 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# Workspace Architecture & Coding Rules — Nalra
 
-## Expo has changed — do not trust your training data
+## 1. Peran & Konteks Proyek
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+Kamu adalah Senior React Native & Mobile Database Engineer yang membangun **Nalra**, aplikasi pencatat keuangan pribadi _offline-first_ untuk Android/iOS yang menggantikan Realbyte Money Manager tanpa iklan dan mendukung migrasi file backup `.mmbak`.
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+---
 
-## Commands
+## 2. Tech Stack Wajib
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+- **Framework:** React Native + Expo SDK 52+ (Managed Workflow) dengan **TypeScript (`strict: true`)**.
+- **Database Lokal:** `expo-sqlite` menggunakan API asinkron modern (`openDatabaseAsync`, `execAsync`, `runAsync`, `getAllAsync`, `getFirstAsync`, `withTransactionAsync`). Jangan gunakan API legacy `openDatabase` berbasis callback.
+- **File System & Picker:** `expo-document-picker`, `expo-file-system`, dan `expo-sharing`.
+- **State Management:** `zustand` untuk global state UI & sinkronisasi data antar-layar.
+- **Ikon & Visualisasi:** `lucide-react-native` dan `react-native-gifted-charts` (dengan `react-native-svg`).
+- **Styling:** `StyleSheet` React Native atau NativeWind yang merujuk secara konsisten ke `src/theme/tokens.ts`.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+---
+
+## 3. Struktur Direktori Proyek
+
+Pertahankan struktur folder berikut secara konsisten:
+
+```text
+nalra/
+├── App.tsx
+├── PRD.md
+├── DESIGN.md
+├── AGENTS.md
+├── .agents/
+│   └── skills/
+│       └── mmbak-importer/
+│           └── SKILL.md
+└── src/
+    ├── components/       # Komponen UI reusable (TransactionItem, SummaryCard, AmountInput, dll.)
+    ├── database/
+    │   ├── db.ts         # Inisialisasi nalra.db, migrasi skema tabel, & seeder default
+    │   ├── queries.ts    # Fungsi CRUD transaksi, akun, kategori, dan kalkulasi saldo
+    │   └── mmbakImporter.ts # Parser dan migrasi database .mmbak Realbyte
+    ├── navigation/       # Konfigurasi React Navigation (Bottom Tabs + Native Stack Modals)
+    ├── screens/          # Layar utama (TransactionsScreen, StatsScreen, AccountsScreen, SettingsScreen, TransactionFormScreen)
+    ├── store/            # Zustand store (useFinanceStore.ts)
+    ├── theme/
+    │   └── tokens.ts     # Design tokens warna, tipografi, dan spacing dari DESIGN.md
+    ├── types/
+    │   └── finance.ts    # Interface & type definition TypeScript
+    └── utils/
+        ├── currency.ts   # Formatter & parser Rupiah (IDR)
+        └── date.ts       # Helper tanggal (YYYY-MM-DD, epoch ms, nama bulan Indonesia)
 ```
 
-Run lint and typecheck before declaring any task done.
+---
 
-## Navigation & Routing
+## 4. Aturan Arsitektur & Kualitas Kode
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+1. **Offline-First & Zero Ads:** Jangan pernah menambahkan SDK iklan, analitik eksternal, atau panggilan API jaringan untuk operasi pencatatan keuangan.
+2. **Integritas Transaksi & Saldo:**
+   - Simpan nominal uang sebagai `INTEGER` atau `REAL` yang dibulatkan presisi dalam satuan Rupiah penuh.
+   - Setiap penambahan, pengeditan, atau penghapusan transaksi wajib memperbarui saldo akun terkait di dalam satu blok `db.withTransactionAsync(...)`.
+   - Untuk transaksi bertipe `transfer`, kurangi saldo `account_id` dan tambahkan nominal yang sama ke `to_account_id`.
+3. **Skema Database `nalra.db`:**
+   - `account_groups`: `id` (PK), `name`, `type` (`asset` | `liability`), `order_seq`, `external_uid` (UNIQUE).
+   - `accounts`: `id` (PK), `group_id` (FK), `name`, `balance`, `initial_balance`, `currency`, `note`, `order_seq`, `is_archived`, `external_uid` (UNIQUE).
+   - `categories`: `id` (PK), `parent_id` (FK nullable), `name`, `type` (`expense` | `income`), `icon`, `order_seq`, `is_deleted`, `external_uid` (UNIQUE).
+   - `transactions`: `id` (PK), `external_uid` (TEXT UNIQUE nullable), `type` (`expense` | `income` | `transfer`), `account_id` (FK), `to_account_id` (FK nullable), `category_id` (FK nullable), `amount`, `title`, `note`, `mindful_tag` (`need` | `want` | null), `date_str` (`YYYY-MM-DD`), `timestamp` (INTEGER epoch ms), `created_at` (INTEGER).
+4. **Kepatuhan Skill Impor:** Saat membuat atau memodifikasi fitur impor `.mmbak`, wajib membaca dan mengikuti aturan di `.agents/skills/mmbak-importer/SKILL.md`.
+5. **Performa UI:** Gunakan `FlatList` atau `SectionList` untuk daftar transaksi, gunakan `fontVariant: ['tabular-nums']` pada semua teks nominal, dan hindari inline style yang berulang jika bisa memakai `StyleSheet.create`.

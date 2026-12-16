@@ -1,0 +1,979 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { useFinanceStore } from '../store/useFinanceStore';
+import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import type { Category, CategoryType } from '../types/finance';
+import { CategoryIcon, searchCategoryIcons } from './CategoryIcon';
+
+interface CategoryFormModalProps {
+  visible: boolean;
+  category?: Category | null;
+  defaultType?: CategoryType;
+  onClose: () => void;
+  onSaved?: (categoryId: number) => void;
+}
+
+export function CategoryFormModal({
+  visible,
+  category = null,
+  defaultType = 'expense',
+  onClose,
+  onSaved,
+}: CategoryFormModalProps) {
+  const categories = useFinanceStore((s) => s.categories);
+  const addCategory = useFinanceStore((s) => s.addCategory);
+  const editCategory = useFinanceStore((s) => s.editCategory);
+  const removeCategory = useFinanceStore((s) => s.removeCategory);
+
+  const isEditing = Boolean(category);
+  const isMainCategory = !category || category.parent_id === null;
+
+  const [catType, setCatType] = useState<CategoryType>(defaultType);
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('Tag');
+  const [subEnabled, setSubEnabled] = useState(false);
+  const [newSubName, setNewSubName] = useState('');
+  const [editingSubId, setEditingSubId] = useState<number | null>(null);
+  const [editingSubName, setEditingSubName] = useState('');
+  const [isSubBusy, setIsSubBusy] = useState(false);
+  const [isPickingIcon, setIsPickingIcon] = useState(false);
+  const [iconSearch, setIconSearch] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const filteredIcons = useMemo(
+    () => searchCategoryIcons(iconSearch),
+    [iconSearch]
+  );
+
+  const childCategories = useMemo(() => {
+    if (!category || category.parent_id !== null) {
+      return [];
+    }
+    return categories.filter((c) => c.parent_id === category.id);
+  }, [categories, category]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    setErrorMsg(null);
+    setIsPickingIcon(false);
+    setIconSearch('');
+    setNewSubName('');
+    setEditingSubId(null);
+    setEditingSubName('');
+    if (category) {
+      setCatType(category.type);
+      setName(category.name);
+      setIcon(category.icon || 'Tag');
+      setSubEnabled(category.sub_enabled === 1);
+    } else {
+      setCatType(defaultType);
+      setName('');
+      setIcon(defaultType === 'income' ? 'Wallet' : 'Tag');
+      setSubEnabled(false);
+    }
+  }, [visible, category, defaultType]);
+
+  const handleToggleSubEnabled = async (nextValue: boolean) => {
+    setSubEnabled(nextValue);
+    if (!category || category.parent_id !== null) {
+      return;
+    }
+    setIsSubBusy(true);
+    setErrorMsg(null);
+    try {
+      await editCategory(category.id, {
+        name: name.trim() || category.name,
+        icon,
+        parent_id: category.parent_id,
+        sub_enabled: nextValue,
+      });
+    } catch (error) {
+      setSubEnabled(!nextValue);
+      setErrorMsg(
+        error instanceof Error
+          ? error.message
+          : 'Gagal mengubah pengaturan sub-kategori.'
+      );
+    } finally {
+      setIsSubBusy(false);
+    }
+  };
+
+  const handleAddSubCategory = async () => {
+    if (!category || isSubBusy) {
+      return;
+    }
+    const trimmed = newSubName.trim();
+    if (!trimmed) {
+      return;
+    }
+    setIsSubBusy(true);
+    setErrorMsg(null);
+    try {
+      await addCategory({
+        name: trimmed,
+        type: category.type,
+        icon,
+        parent_id: category.id,
+      });
+      setNewSubName('');
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : 'Gagal menambah sub-kategori.'
+      );
+    } finally {
+      setIsSubBusy(false);
+    }
+  };
+
+  const handleSaveSubCategoryEdit = async (sub: Category) => {
+    const trimmed = editingSubName.trim();
+    if (!trimmed || isSubBusy) {
+      return;
+    }
+    setIsSubBusy(true);
+    setErrorMsg(null);
+    try {
+      await editCategory(sub.id, {
+        name: trimmed,
+        icon: sub.icon || icon,
+        parent_id: sub.parent_id,
+      });
+      setEditingSubId(null);
+      setEditingSubName('');
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : 'Gagal mengubah sub-kategori.'
+      );
+    } finally {
+      setIsSubBusy(false);
+    }
+  };
+
+  const handleDeleteSubCategory = (sub: Category) => {
+    Alert.alert(
+      'Hapus Sub-kategori?',
+      `Sub-kategori "${sub.name}" akan dihapus dari daftar pilihan.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setIsSubBusy(true);
+              try {
+                await removeCategory(sub.id);
+              } catch (error) {
+                setErrorMsg(
+                  error instanceof Error
+                    ? error.message
+                    : 'Gagal menghapus sub-kategori.'
+                );
+              } finally {
+                setIsSubBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSave = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setErrorMsg('Nama kategori wajib diisi.');
+      return;
+    }
+
+    setIsSaving(true);
+    setErrorMsg(null);
+    try {
+      if (category) {
+        await editCategory(category.id, {
+          name: trimmed,
+          icon,
+          parent_id: category.parent_id,
+          sub_enabled: isMainCategory ? subEnabled : false,
+        });
+        onSaved?.(category.id);
+      } else {
+        const createdId = await addCategory({
+          name: trimmed,
+          type: catType,
+          icon,
+          parent_id: null,
+          sub_enabled: subEnabled,
+        });
+        onSaved?.(createdId);
+      }
+      onClose();
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : 'Gagal menyimpan kategori.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = () => {
+    if (!category) {
+      return;
+    }
+    Alert.alert(
+      'Hapus Kategori?',
+      `Kategori "${category.name}" akan dihapus dari daftar pilihan. Catatan transaksi lama yang memakai kategori ini tetap tersimpan aman.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setIsSaving(true);
+              try {
+                await removeCategory(category.id);
+                onClose();
+              } catch (error) {
+                setErrorMsg(
+                  error instanceof Error
+                    ? error.message
+                    : 'Gagal menghapus kategori.'
+                );
+                setIsSaving(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <View style={styles.headerTitleLeft}>
+              {isPickingIcon ? (
+                <Pressable
+                  onPress={() => setIsPickingIcon(false)}
+                  hitSlop={10}
+                  style={styles.iconBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kembali ke form kategori"
+                >
+                  <ArrowLeft
+                    size={20}
+                    color={colors.brand.primary}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              ) : null}
+              <Text style={styles.title}>
+                {isPickingIcon
+                  ? 'Pilih Ikon Kategori'
+                  : isEditing
+                    ? 'Edit Kategori'
+                    : 'Tambah Kategori'}
+              </Text>
+            </View>
+            <View style={styles.headerActions}>
+              {isEditing && !isPickingIcon ? (
+                <Pressable
+                  onPress={handleDelete}
+                  hitSlop={10}
+                  style={styles.iconBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hapus kategori"
+                >
+                  <Trash2
+                    size={19}
+                    color={colors.semantic.expense}
+                    strokeWidth={layout.iconStrokeWidth}
+                  />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={onClose} hitSlop={10} style={styles.iconBtn}>
+                <X
+                  size={20}
+                  color={colors.text.secondary}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          {isPickingIcon ? (
+            <View style={styles.iconPickerContainer}>
+              <View style={styles.iconSearchBar}>
+                <Search
+                  size={16}
+                  color={colors.text.secondary}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+                <TextInput
+                  value={iconSearch}
+                  onChangeText={setIconSearch}
+                  placeholder="Cari ikon (mis. motor, uang, dolar, globe, pura)..."
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.iconSearchInput}
+                  autoFocus
+                />
+                {iconSearch.length > 0 ? (
+                  <Pressable onPress={() => setIconSearch('')} hitSlop={8}>
+                    <X
+                      size={16}
+                      color={colors.text.secondary}
+                      strokeWidth={layout.iconStrokeWidth}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.iconPickerScroll}
+              >
+                {filteredIcons.length === 0 ? (
+                  <Text style={styles.emptyIconSearchText}>
+                    Tidak ada ikon yang cocok dengan &quot;{iconSearch.trim()}&quot;.
+                  </Text>
+                ) : (
+                  <View style={styles.iconGrid}>
+                    {filteredIcons.map((iconName) => {
+                      const selected = icon === iconName;
+                      return (
+                        <Pressable
+                          key={iconName}
+                          onPress={() => {
+                            setIcon(iconName);
+                            setIsPickingIcon(false);
+                            setIconSearch('');
+                          }}
+                          style={[
+                            styles.iconTile,
+                            selected && styles.iconTileSelected,
+                          ]}
+                        >
+                          <CategoryIcon
+                            name={iconName}
+                            size={20}
+                            color={
+                              selected
+                                ? colors.text.onPrimary
+                                : colors.brand.primary
+                            }
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </ScrollView>
+            </View>
+          ) : (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+            {isEditing ? (
+              <View style={styles.typeBadgeRow}>
+                <View
+                  style={[
+                    styles.typeBadge,
+                    catType === 'income'
+                      ? styles.typeBadgeIncome
+                      : styles.typeBadgeExpense,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.typeBadgeText,
+                      catType === 'income'
+                        ? styles.typeBadgeTextIncome
+                        : styles.typeBadgeTextExpense,
+                    ]}
+                  >
+                    Kategori {catType === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.label}>Jenis Kategori</Text>
+                <View style={styles.typeRow}>
+                  {(
+                    [
+                      { value: 'expense', label: 'Pengeluaran' },
+                      { value: 'income', label: 'Pemasukan' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = catType === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        onPress={() => setCatType(opt.value)}
+                        style={[
+                          styles.typeChip,
+                          active && styles.typeChipActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.typeChipText,
+                            active && styles.typeChipTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            <Text style={styles.label}>Nama Kategori</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Contoh: Kopi, Langganan, Freelance"
+              placeholderTextColor={colors.text.secondary}
+              style={styles.input}
+              autoFocus={!isEditing}
+            />
+
+            <Text style={styles.label}>Ikon Kategori</Text>
+            <Pressable
+              onPress={() => setIsPickingIcon(true)}
+              style={({ pressed }) => [
+                styles.iconSelectorCard,
+                pressed && styles.iconSelectorCardPressed,
+              ]}
+            >
+              <View style={styles.iconSelectorBadge}>
+                <CategoryIcon
+                  name={icon}
+                  size={20}
+                  color={colors.brand.primary}
+                />
+              </View>
+              <View style={styles.iconSelectorTextBlock}>
+                <Text style={styles.iconSelectorTitle}>Ikon Terpilih</Text>
+                <Text style={styles.iconSelectorSubtitle}>
+                  Ketuk untuk memilih ikon lain
+                </Text>
+              </View>
+              <ChevronDown
+                size={18}
+                color={colors.text.secondary}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </Pressable>
+
+            {isMainCategory ? (
+              <View style={styles.subToggleCard}>
+                <View style={styles.subToggleTextBlock}>
+                  <Text style={styles.subToggleTitle}>
+                    Aktifkan Sub-kategori
+                  </Text>
+                  <Text style={styles.subToggleSubtitle}>
+                    {subEnabled
+                      ? 'Aktif — kategori ini memiliki rincian sub-kategori sendiri.'
+                      : 'Nonaktif — tampil ringkas sebagai kategori tunggal.'}
+                  </Text>
+                </View>
+                <Switch
+                  value={subEnabled}
+                  disabled={isSubBusy}
+                  onValueChange={(val) => void handleToggleSubEnabled(val)}
+                  trackColor={{
+                    false: colors.border.default,
+                    true: colors.brand.primary,
+                  }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            ) : null}
+
+            {isEditing && category?.parent_id === null && subEnabled ? (
+              <View style={styles.subSection}>
+                <Text style={styles.label}>
+                  Sub-kategori ({childCategories.length})
+                </Text>
+
+                {childCategories.map((sub) => {
+                  const isEditingThis = editingSubId === sub.id;
+                  return (
+                    <View key={sub.id} style={styles.subRow}>
+                      {isEditingThis ? (
+                        <>
+                          <TextInput
+                            value={editingSubName}
+                            onChangeText={setEditingSubName}
+                            style={styles.subEditInput}
+                            autoFocus
+                          />
+                          <Pressable
+                            onPress={() => void handleSaveSubCategoryEdit(sub)}
+                            disabled={isSubBusy}
+                            style={styles.subActionBtn}
+                          >
+                            <Check
+                              size={16}
+                              color={colors.semantic.income}
+                              strokeWidth={2.2}
+                            />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => {
+                              setEditingSubId(null);
+                              setEditingSubName('');
+                            }}
+                            style={styles.subActionBtn}
+                          >
+                            <X
+                              size={16}
+                              color={colors.text.secondary}
+                              strokeWidth={2}
+                            />
+                          </Pressable>
+                        </>
+                      ) : (
+                        <>
+                          <Text style={styles.subName} numberOfLines={1}>
+                            {sub.name}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              setEditingSubId(sub.id);
+                              setEditingSubName(sub.name);
+                            }}
+                            style={styles.subActionBtn}
+                          >
+                            <Pencil
+                              size={15}
+                              color={colors.text.secondary}
+                              strokeWidth={layout.iconStrokeWidth}
+                            />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => handleDeleteSubCategory(sub)}
+                            style={styles.subActionBtn}
+                          >
+                            <Trash2
+                              size={15}
+                              color={colors.semantic.expense}
+                              strokeWidth={layout.iconStrokeWidth}
+                            />
+                          </Pressable>
+                        </>
+                      )}
+                    </View>
+                  );
+                })}
+
+                <View style={styles.subAddRow}>
+                  <TextInput
+                    value={newSubName}
+                    onChangeText={setNewSubName}
+                    placeholder="Tambah sub-kategori baru..."
+                    placeholderTextColor={colors.text.secondary}
+                    style={styles.subAddInput}
+                  />
+                  <Pressable
+                    onPress={() => void handleAddSubCategory()}
+                    disabled={isSubBusy || !newSubName.trim()}
+                    style={[
+                      styles.subAddBtn,
+                      (!newSubName.trim() || isSubBusy) && styles.subAddBtnDisabled,
+                    ]}
+                  >
+                    <Plus size={16} color="#FFFFFF" strokeWidth={2.2} />
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
+            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+
+            <Pressable
+              onPress={() => void handleSave()}
+              disabled={isSaving}
+              style={({ pressed }) => [
+                styles.saveButton,
+                pressed && styles.saveButtonPressed,
+                isSaving && styles.saveButtonDisabled,
+              ]}
+            >
+              {isSaving ? (
+                <ActivityIndicator color={colors.text.onPrimary} />
+              ) : (
+                <Text style={styles.saveButtonText}>
+                  {isEditing ? 'Simpan Perubahan' : 'Simpan Kategori'}
+                </Text>
+              )}
+            </Pressable>
+            </ScrollView>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 28, 25, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    maxHeight: '90%',
+    backgroundColor: colors.surface.card,
+    borderTopLeftRadius: radius.card + 4,
+    borderTopRightRadius: radius.card + 4,
+    padding: spacing.xl,
+    borderTopWidth: 1,
+    borderColor: colors.border.default,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  headerTitleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flex: 1,
+  },
+  iconPickerScroll: {
+    paddingBottom: spacing.md,
+  },
+  iconSelectorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  iconSelectorCardPressed: {
+    opacity: 0.85,
+  },
+  iconSelectorBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: colors.surface.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border.default,
+  },
+  iconSelectorTextBlock: {
+    flex: 1,
+  },
+  iconSelectorTitle: {
+    ...typography.bodyTitle,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  iconSelectorSubtitle: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    marginTop: 1,
+  },
+  iconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    ...typography.screenTitle,
+    color: colors.text.primary,
+  },
+  typeBadgeRow: {
+    flexDirection: 'row',
+    marginTop: spacing.xs,
+  },
+  typeBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  typeBadgeExpense: {
+    backgroundColor: '#F9ECEA',
+  },
+  typeBadgeIncome: {
+    backgroundColor: '#E8F3EE',
+  },
+  typeBadgeText: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+  },
+  typeBadgeTextExpense: {
+    color: colors.semantic.expense,
+  },
+  typeBadgeTextIncome: {
+    color: colors.semantic.income,
+  },
+  label: {
+    ...typography.bodyCaption,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    marginBottom: spacing.xs,
+    marginTop: spacing.md,
+  },
+  typeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  typeChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.input,
+    backgroundColor: colors.surface.subtle,
+    alignItems: 'center',
+  },
+  typeChipActive: {
+    backgroundColor: colors.brand.primary,
+  },
+  typeChipText: {
+    ...typography.bodyCaption,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  typeChipTextActive: {
+    color: colors.text.onPrimary,
+  },
+  input: {
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    ...typography.bodyTitle,
+    color: colors.text.primary,
+  },
+  iconPickerContainer: {
+    flexShrink: 1,
+  },
+  iconSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    marginBottom: spacing.md,
+  },
+  iconSearchInput: {
+    flex: 1,
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.primary,
+    paddingVertical: 4,
+  },
+  emptyIconSearchText: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    paddingVertical: spacing.xl,
+  },
+  subToggleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    marginTop: spacing.md,
+  },
+  subToggleTextBlock: {
+    flex: 1,
+  },
+  subToggleTitle: {
+    ...typography.bodyTitle,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  subToggleSubtitle: {
+    ...typography.bodyCaption,
+    fontSize: 11,
+    lineHeight: 15,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  iconGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  iconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.surface.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  iconTileSelected: {
+    backgroundColor: colors.brand.primary,
+    borderColor: colors.brand.primaryDark,
+  },
+  errorText: {
+    ...typography.bodyCaption,
+    color: colors.semantic.expense,
+    marginTop: spacing.sm,
+  },
+  saveButton: {
+    backgroundColor: colors.brand.primary,
+    borderRadius: radius.button,
+    paddingVertical: spacing.md + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  saveButtonPressed: {
+    backgroundColor: colors.brand.primaryDark,
+  },
+  saveButtonDisabled: {
+    opacity: 0.65,
+  },
+  saveButtonText: {
+    ...typography.bodyTitle,
+    fontWeight: '600',
+    color: colors.text.onPrimary,
+  },
+  subSection: {
+    marginTop: spacing.xs,
+  },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    marginBottom: spacing.xs,
+  },
+  subName: {
+    flex: 1,
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.primary,
+  },
+  subEditInput: {
+    flex: 1,
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.input - 2,
+    borderWidth: 1,
+    borderColor: colors.brand.primary,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.primary,
+  },
+  subActionBtn: {
+    padding: 4,
+  },
+  subAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  subAddInput: {
+    flex: 1,
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    ...typography.bodyTitle,
+    fontSize: 14,
+    color: colors.text.primary,
+  },
+  subAddBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.input,
+    backgroundColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subAddBtnDisabled: {
+    opacity: 0.45,
+  },
+});

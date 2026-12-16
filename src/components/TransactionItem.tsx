@@ -1,0 +1,180 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image as ImageIcon } from 'lucide-react-native';
+import { colors, radius, spacing, typography } from '../theme/tokens';
+import type { TransactionWithDetails } from '../types/finance';
+import { formatIDR } from '../utils/currency';
+import { formatTime } from '../utils/date';
+import { CategoryIcon } from './CategoryIcon';
+
+interface TransactionItemProps {
+  transaction: TransactionWithDetails;
+  onPress: (transaction: TransactionWithDetails) => void;
+  isLast?: boolean;
+}
+
+function getAmountColor(type: TransactionWithDetails['type']): string {
+  switch (type) {
+    case 'income':
+      return colors.semantic.income;
+    case 'expense':
+      return colors.semantic.expense;
+    case 'transfer':
+      return colors.semantic.transfer;
+  }
+}
+
+function getBadgeBackground(type: TransactionWithDetails['type']): string {
+  switch (type) {
+    case 'income':
+      return '#E8F3EE';
+    case 'expense':
+      return '#F9ECEA';
+    case 'transfer':
+      return '#EBF0F7';
+  }
+}
+
+export function TransactionItem({
+  transaction,
+  onPress,
+  isLast = false,
+}: TransactionItemProps) {
+  const amountColor = getAmountColor(transaction.type);
+  const badgeBackground = getBadgeBackground(transaction.type);
+
+  const categoryLabel =
+    transaction.type === 'transfer'
+      ? 'Transfer'
+      : transaction.parent_category_name && transaction.category_name
+        ? transaction.parent_sub_enabled === 1
+          ? `${transaction.parent_category_name} › ${transaction.category_name}`
+          : transaction.parent_category_name
+        : transaction.category_name || 'Tanpa Kategori';
+
+  const primaryTitle =
+    transaction.title ||
+    (transaction.type === 'transfer'
+      ? 'Pindah Saldo'
+      : transaction.category_name || 'Tanpa Judul');
+
+  const subtitle =
+    transaction.type === 'transfer'
+      ? `${transaction.account_name} → ${transaction.to_account_name ?? '-'}`
+      : `${categoryLabel} • ${transaction.account_name}`;
+
+  const iconName =
+    transaction.type === 'transfer'
+      ? 'ArrowLeftRight'
+      : transaction.category_icon;
+
+  return (
+    <Pressable
+      onPress={() => onPress(transaction)}
+      style={({ pressed }) => [
+        styles.row,
+        !isLast && styles.rowBorder,
+        pressed && styles.rowPressed,
+      ]}
+    >
+      <View style={[styles.iconBadge, { backgroundColor: badgeBackground }]}>
+        <CategoryIcon name={iconName} size={18} color={amountColor} />
+      </View>
+
+      <View style={styles.content}>
+        <View style={styles.titleLine}>
+          <Text style={styles.title} numberOfLines={1}>
+            {primaryTitle}
+          </Text>
+          {transaction.mindful_tag ? (
+            <View style={styles.tagPill}>
+              <Text style={styles.tagText}>
+                {transaction.mindful_tag === 'need' ? 'Kebutuhan' : 'Keinginan'}
+              </Text>
+            </View>
+          ) : null}
+          {transaction.receipt_uri ? (
+            <ImageIcon size={12} color={colors.text.secondary} strokeWidth={2} />
+          ) : null}
+        </View>
+        <Text style={styles.subtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+
+      <View style={styles.rightColumn}>
+        <Text style={[styles.amount, { color: amountColor }]} numberOfLines={1}>
+          {formatIDR(transaction.amount, { type: transaction.type })}
+        </Text>
+        <Text style={styles.timeText}>{formatTime(transaction.timestamp)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.surface.card,
+  },
+  rowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border.default,
+  },
+  rowPressed: {
+    backgroundColor: colors.surface.subtle,
+  },
+  iconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  content: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  title: {
+    ...typography.bodyTitle,
+    color: colors.text.primary,
+    flexShrink: 1,
+  },
+  tagPill: {
+    backgroundColor: colors.surface.subtle,
+    borderRadius: radius.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  tagText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  subtitle: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  rightColumn: {
+    alignItems: 'flex-end',
+  },
+  amount: {
+    ...typography.amountRow,
+  },
+  timeText: {
+    ...typography.bodyCaption,
+    color: colors.text.secondary,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+});
