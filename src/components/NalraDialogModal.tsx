@@ -9,7 +9,6 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
-  Info,
   Trash2,
 } from 'lucide-react-native';
 import {
@@ -32,32 +31,16 @@ interface NalraDialogCardProps {
   onDismiss: () => void;
 }
 
-function getToneVisual(tone: DialogTone, theme: ThemeColors) {
+function getToneAccent(tone: DialogTone, theme: ThemeColors) {
   switch (tone) {
     case 'danger':
-      return {
-        bg: theme.semantic.expenseBg,
-        color: theme.semantic.expense,
-        Icon: Trash2,
-      };
+      return { color: theme.semantic.expense, Icon: Trash2 };
     case 'warning':
-      return {
-        bg: theme.brand.accentSoftBg,
-        color: theme.brand.accent,
-        Icon: AlertTriangle,
-      };
+      return { color: theme.brand.accent, Icon: AlertTriangle };
     case 'success':
-      return {
-        bg: theme.semantic.incomeBg,
-        color: theme.semantic.income,
-        Icon: CheckCircle2,
-      };
+      return { color: theme.semantic.income, Icon: CheckCircle2 };
     default:
-      return {
-        bg: theme.brand.softBg,
-        color: theme.brand.tint,
-        Icon: Info,
-      };
+      return null;
   }
 }
 
@@ -66,8 +49,7 @@ export function NalraDialogCard({ config, onDismiss }: NalraDialogCardProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const tone = config.tone ?? 'info';
-  const visual = getToneVisual(tone, theme);
-  const IconComponent = visual.Icon;
+  const accent = getToneAccent(tone, theme);
 
   const buttons: DialogButton[] =
     config.buttons && config.buttons.length > 0
@@ -94,15 +76,17 @@ export function NalraDialogCard({ config, onDismiss }: NalraDialogCardProps) {
         }}
       />
       <View style={styles.card}>
-        <View style={[styles.iconBadge, { backgroundColor: visual.bg }]}>
-          <IconComponent
-            size={24}
-            color={visual.color}
-            strokeWidth={layout.iconStrokeWidth}
-          />
+        <View style={styles.titleRow}>
+          {accent ? (
+            <accent.Icon
+              size={19}
+              color={accent.color}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          ) : null}
+          <Text style={styles.title}>{config.title}</Text>
         </View>
 
-        <Text style={styles.title}>{config.title}</Text>
         {config.message ? (
           <Text style={styles.message}>{config.message}</Text>
         ) : null}
@@ -220,33 +204,28 @@ const createStyles = (theme: ThemeColors) =>
       width: '100%',
       maxWidth: 340,
       backgroundColor: theme.surface.card,
-      borderRadius: radius.card + 4,
+      borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.border.default,
       padding: spacing.xl,
-      alignItems: 'center',
     },
-    iconBadge: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+    titleRow: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: spacing.md,
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
     },
     title: {
       ...typography.screenTitle,
-      fontSize: 18,
+      fontSize: 17.5,
       color: theme.text.primary,
-      textAlign: 'center',
-      marginBottom: spacing.xs + 2,
+      flex: 1,
     },
     message: {
       ...typography.bodyCaption,
       fontSize: 13.5,
       lineHeight: 20,
       color: theme.text.secondary,
-      textAlign: 'center',
       marginBottom: spacing.xl,
     },
     buttonRow: {
@@ -258,7 +237,8 @@ const createStyles = (theme: ThemeColors) =>
       flexDirection: 'column',
     },
     button: {
-      paddingVertical: spacing.md,
+      minHeight: 44,
+      paddingVertical: spacing.md - 1,
       paddingHorizontal: spacing.md,
       borderRadius: radius.button,
       alignItems: 'center',

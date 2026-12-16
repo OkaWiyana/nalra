@@ -2,11 +2,11 @@
   "expo": {
     "name": "nalra",
     "slug": "nalra",
-    "version": "1.2.1",
+    "version": "1.2.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/android-icon-foreground.png",
       "resizeMode": "contain",
       "backgroundColor": "#2B463C"
     },
@@ -39,6 +39,19 @@
           "photosPermission": "Nalra memerlukan akses galeri untuk melampirkan foto bukti nota.",
           "cameraPermission": "Nalra memerlukan akses kamera untuk memotret struk atau bukti transaksi.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#2B463C",
+          "image": "./assets/android-icon-foreground.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#2B463C",
+            "image": "./assets/android-icon-foreground.png"
+          }
         }
       ]
     ],

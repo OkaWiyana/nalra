@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import {
   DarkTheme,
@@ -22,12 +23,23 @@ import { useFinanceStore } from './src/store/useFinanceStore';
 import { radius, spacing, typography } from './src/theme/tokens';
 import { useTheme } from './src/theme/useTheme';
 
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
 export default function App() {
   const isInitialized = useFinanceStore((s) => s.isInitialized);
   const error = useFinanceStore((s) => s.error);
   const initialize = useFinanceStore((s) => s.initialize);
   const resetAllData = useFinanceStore((s) => s.resetAllData);
   const theme = useTheme();
+  const hasHiddenNativeSplash = useRef(false);
+
+  const handleRootLayout = useCallback(() => {
+    if (hasHiddenNativeSplash.current) {
+      return;
+    }
+    hasHiddenNativeSplash.current = true;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
 
   const navigationTheme = useMemo(() => {
     const base = theme.isDark ? DarkTheme : DefaultTheme;
@@ -47,6 +59,7 @@ export default function App() {
   }, [theme]);
 
   const [isSplashDone, setIsSplashDone] = useState(false);
+  const [canMountNav, setCanMountNav] = useState(false);
   const [startupRelease, setStartupRelease] = useState<AppReleaseInfo | null>(
     null
   );
@@ -96,8 +109,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <View style={[styles.root, { backgroundColor: theme.surface.header }]}>
-        {isInitialized ? (
+      <View
+        onLayout={handleRootLayout}
+        style={[styles.root, { backgroundColor: theme.surface.header }]}
+      >
+        {isInitialized && canMountNav ? (
           <NavigationContainer theme={navigationTheme}>
             <RootNavigator />
           </NavigationContainer>
@@ -164,6 +180,7 @@ export default function App() {
         {!isSplashDone && !error ? (
           <SplashIntro
             isReady={isInitialized}
+            onReadyToMount={() => setCanMountNav(true)}
             onFinish={() => setIsSplashDone(true)}
           />
         ) : null}

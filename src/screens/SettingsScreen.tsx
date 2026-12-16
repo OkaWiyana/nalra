@@ -869,7 +869,7 @@ export function SettingsScreen() {
                   </Text>
                 </View>
                 <Text style={styles.aboutBlockBody}>
-                  Nalra berasal dari kata Nalar dan Arah. Hadir sebagai ruang tenang untuk berhenti sejenak—bukan sekadar mencatat uang yang sudah habis, melainkan melatih kebiasaan mengarahkan setiap rupiah secara sadar.
+                  Nalra berasal dari kata Nalar dan Arah. Hadir sebagai ruang tenang untuk berhenti sejenak, bukan sekadar mencatat uang yang sudah habis, melainkan melatih kebiasaan mengarahkan setiap rupiah secara sadar.
                 </Text>
               </View>
 
@@ -887,7 +887,7 @@ export function SettingsScreen() {
                   Privasi & Kendali Penuh
                 </Text>
                 <Text style={styles.aboutBlockBody}>
-                  Seluruh catatan keuangan, daftar aset, hingga foto nota tersimpan langsung di perangkat Anda tanpa akun wajib maupun server luar—dan bebas dicadangkan kapan saja.
+                  Seluruh catatan keuangan, daftar aset, hingga foto nota tersimpan langsung di perangkat Anda tanpa akun wajib maupun server luar, dan bebas dicadangkan kapan saja.
                 </Text>
               </View>
 
