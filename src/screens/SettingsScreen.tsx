@@ -22,6 +22,7 @@ import {
   FileUp,
   FolderSync,
   HardDriveDownload,
+  Layers,
   PackageCheck,
   ShieldCheck,
   SunMoon,
@@ -450,6 +451,7 @@ export function SettingsScreen() {
             disabled={isBusy}
             style={({ pressed }) => [
               styles.actionRow,
+              styles.rowBorder,
               pressed && styles.actionRowPressed,
             ]}
           >
@@ -464,6 +466,34 @@ export function SettingsScreen() {
               <Text style={styles.actionTitle}>Kelola Kategori & Ikon</Text>
               <Text style={styles.actionSubtitle}>
                 Tambah, ubah nama, hapus kategori pengeluaran/pemasukan, dan pilih ikon yang Anda sukai.
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => navigation.navigate('AccountGroups')}
+            disabled={isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              <Layers
+                size={20}
+                color={theme.brand.tint}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Kelola Jenis Aset</Text>
+              <Text style={styles.actionSubtitle}>
+                Tambah atau ubah pengelompokan dompet seperti Tunai, Bank, E-Wallet, Tabungan, atau Utang.
               </Text>
             </View>
             <ChevronRight

@@ -619,12 +619,18 @@ export async function importMmbakFile(
           1
         );
       }
-      // Bersihkan kategori/grup seed bawaan yang belum terpakai agar data impor Realbyte tampil rapi
+      // Hapus hanya grup seed yang namanya duplikat dengan grup impor Realbyte dan belum dipakai akun,
+      // agar grup bawaan seperti E-Wallet tetap tersedia tanpa menimbulkan duplikat nama.
       if (rawGroups.length > 0) {
         await nalraDb.runAsync(
           `DELETE FROM account_groups
            WHERE external_uid LIKE 'nalra:seed:group:%'
-             AND id NOT IN (SELECT DISTINCT group_id FROM accounts);`
+             AND id NOT IN (SELECT DISTINCT group_id FROM accounts)
+             AND EXISTS (
+               SELECT 1 FROM account_groups g2
+               WHERE g2.id != account_groups.id
+                 AND LOWER(TRIM(g2.name)) = LOWER(TRIM(account_groups.name))
+             );`
         );
       }
       if (rawCategories.length > 0) {
