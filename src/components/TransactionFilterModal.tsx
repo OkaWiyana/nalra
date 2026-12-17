@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { BottomSheetModal } from './BottomSheetModal';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type {
@@ -102,15 +102,7 @@ export function TransactionFilterModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
+    <BottomSheetModal visible={visible} onClose={onClose} maxHeight="85%">
           <View style={styles.header}>
             <Text style={styles.title}>Filter Catatan</Text>
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
@@ -254,28 +246,12 @@ export function TransactionFilterModal({
               <Text style={styles.applyBtnText}>Terapkan</Text>
             </Pressable>
           </View>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      maxHeight: '85%',
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
-    },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
