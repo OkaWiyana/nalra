@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Archive, RotateCcw, Trash2, X } from 'lucide-react-native';
+import { Archive, Plus, RotateCcw, Trash2, X } from 'lucide-react-native';
 import { BottomSheetModal } from './BottomSheetModal';
 import { getAccountTransactionCount } from '../database/queries';
 import type { NalraDialogConfig } from '../store/useDialogStore';
@@ -39,6 +39,7 @@ export function AccountFormModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const accountGroups = useFinanceStore((s) => s.accountGroups);
+  const addAccountGroup = useFinanceStore((s) => s.addAccountGroup);
   const addAccount = useFinanceStore((s) => s.addAccount);
   const editAccount = useFinanceStore((s) => s.editAccount);
   const archiveAccountById = useFinanceStore((s) => s.archiveAccountById);
@@ -50,6 +51,12 @@ export function AccountFormModal({
   const isArchived = account ? account.is_archived !== 0 : false;
 
   const [selectedGroupId, setSelectedGroupId] = useState<number>(0);
+  const [isAddingGroup, setIsAddingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupType, setNewGroupType] = useState<'asset' | 'liability'>(
+    'asset'
+  );
+  const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [name, setName] = useState('');
   const [balanceText, setBalanceText] = useState('');
   const [centText, setCentText] = useState('00');
@@ -70,6 +77,9 @@ export function AccountFormModal({
     }
 
     setErrorMsg(null);
+    setIsAddingGroup(false);
+    setNewGroupName('');
+    setNewGroupType('asset');
     if (account) {
       setSelectedGroupId(account.group_id);
       setName(account.name);
@@ -94,6 +104,33 @@ export function AccountFormModal({
     if (!isEditing) {
       const group = accountGroups.find((g) => g.id === groupId);
       setIsNegative(group?.type === 'liability');
+    }
+  };
+
+  const handleQuickAddGroup = async () => {
+    const trimmed = newGroupName.trim();
+    if (!trimmed || isSavingGroup) {
+      return;
+    }
+    setIsSavingGroup(true);
+    setErrorMsg(null);
+    try {
+      const newGroupId = await addAccountGroup({
+        name: trimmed,
+        type: newGroupType,
+      });
+      setSelectedGroupId(newGroupId);
+      if (!isEditing) {
+        setIsNegative(newGroupType === 'liability');
+      }
+      setIsAddingGroup(false);
+      setNewGroupName('');
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : 'Gagal menambah jenis aset.'
+      );
+    } finally {
+      setIsSavingGroup(false);
     }
   };
 
@@ -295,7 +332,78 @@ export function AccountFormModal({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.label}>Jenis Aset</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.label}>Jenis Aset</Text>
+              <Pressable
+                onPress={() => setIsAddingGroup((prev) => !prev)}
+                style={styles.quickAddGroupBtn}
+              >
+                <Plus
+                  size={13}
+                  color={theme.brand.tint}
+                  strokeWidth={2.2}
+                />
+                <Text style={styles.quickAddGroupText}>
+                  {isAddingGroup ? 'Tutup' : 'Jenis Baru'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {isAddingGroup ? (
+              <View style={styles.quickGroupBox}>
+                <View style={styles.quickGroupTypeRow}>
+                  {(
+                    [
+                      { value: 'asset', label: 'Aset' },
+                      { value: 'liability', label: 'Utang' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = newGroupType === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        onPress={() => setNewGroupType(opt.value)}
+                        style={[
+                          styles.quickGroupTypeChip,
+                          active && styles.quickGroupTypeChipActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.quickGroupTypeText,
+                            active && styles.quickGroupTypeTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.quickGroupInputRow}>
+                  <TextInput
+                    value={newGroupName}
+                    onChangeText={setNewGroupName}
+                    placeholder="Nama jenis baru (mis. E-Wallet)"
+                    placeholderTextColor={theme.text.secondary}
+                    style={styles.quickGroupInput}
+                    autoFocus
+                  />
+                  <Pressable
+                    onPress={() => void handleQuickAddGroup()}
+                    disabled={isSavingGroup || !newGroupName.trim()}
+                    style={[
+                      styles.quickGroupSaveBtn,
+                      (!newGroupName.trim() || isSavingGroup) &&
+                        styles.saveButtonDisabled,
+                    ]}
+                  >
+                    <Text style={styles.quickGroupSaveText}>Tambah</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -563,6 +671,81 @@ const createStyles = (theme: ThemeColors) =>
       color: theme.text.primary,
     },
     groupChipTextActive: {
+      color: theme.text.onPrimary,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    quickAddGroupBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xs,
+    },
+    quickAddGroupText: {
+      ...typography.bodyCaption,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+    quickGroupBox: {
+      backgroundColor: theme.surface.background,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      padding: spacing.sm,
+      marginBottom: spacing.sm,
+      gap: spacing.xs + 2,
+    },
+    quickGroupTypeRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+    },
+    quickGroupTypeChip: {
+      flex: 1,
+      paddingVertical: 5,
+      borderRadius: radius.input - 2,
+      backgroundColor: theme.surface.subtle,
+      alignItems: 'center',
+    },
+    quickGroupTypeChipActive: {
+      backgroundColor: theme.brand.primary,
+    },
+    quickGroupTypeText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    quickGroupTypeTextActive: {
+      color: theme.text.onPrimary,
+    },
+    quickGroupInputRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+      alignItems: 'center',
+    },
+    quickGroupInput: {
+      flex: 1,
+      backgroundColor: theme.surface.subtle,
+      borderRadius: radius.input - 2,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: spacing.xs + 3,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    quickGroupSaveBtn: {
+      backgroundColor: theme.brand.primary,
+      borderRadius: radius.input - 2,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    quickGroupSaveText: {
+      fontSize: 12,
+      fontWeight: '700',
       color: theme.text.onPrimary,
     },
     input: {

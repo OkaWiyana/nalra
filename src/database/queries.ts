@@ -2,6 +2,8 @@ import type * as SQLite from 'expo-sqlite';
 import { getDatabase } from './db';
 import type {
   AccountGroup,
+  AccountGroupInput,
+  AccountGroupUpdateInput,
   AccountInput,
   AccountUpdateInput,
   AccountWithGroup,
@@ -32,7 +34,7 @@ async function resolveDb(db?: SQLite.SQLiteDatabase): Promise<SQLite.SQLiteDatab
   return db ?? getDatabase();
 }
 
-function generateNalraUid(prefix: 'acc' | 'cat' | 'tx'): string {
+function generateNalraUid(prefix: 'grp' | 'acc' | 'cat' | 'tx'): string {
   return `nalra:${prefix}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -45,6 +47,99 @@ export async function getAccountGroups(
      FROM account_groups
      ORDER BY order_seq ASC, id ASC;`
   );
+}
+
+export async function createAccountGroup(
+  input: AccountGroupInput,
+  db?: SQLite.SQLiteDatabase
+): Promise<number> {
+  const database = await resolveDb(db);
+  const trimmedName = input.name.trim();
+  if (!trimmedName) {
+    throw new Error('Nama jenis aset wajib diisi.');
+  }
+
+  const duplicate = await database.getFirstAsync<{ id: number }>(
+    'SELECT id FROM account_groups WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1;',
+    trimmedName
+  );
+  if (duplicate) {
+    throw new Error(`Jenis aset "${trimmedName}" sudah ada.`);
+  }
+
+  const maxOrderRow = await database.getFirstAsync<{ max_seq: number | null }>(
+    'SELECT MAX(order_seq) AS max_seq FROM account_groups;'
+  );
+  const nextSeq = (maxOrderRow?.max_seq ?? 0) + 1;
+
+  const result = await database.runAsync(
+    `INSERT INTO account_groups (name, type, order_seq, external_uid)
+     VALUES (?, ?, ?, ?);`,
+    trimmedName,
+    input.type,
+    nextSeq,
+    generateNalraUid('grp')
+  );
+
+  return result.lastInsertRowId;
+}
+
+export async function updateAccountGroup(
+  id: number,
+  input: AccountGroupUpdateInput,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  const database = await resolveDb(db);
+  const trimmedName = input.name.trim();
+  if (!trimmedName) {
+    throw new Error('Nama jenis aset wajib diisi.');
+  }
+
+  const duplicate = await database.getFirstAsync<{ id: number }>(
+    'SELECT id FROM account_groups WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND id != ? LIMIT 1;',
+    trimmedName,
+    id
+  );
+  if (duplicate) {
+    throw new Error(`Jenis aset "${trimmedName}" sudah ada.`);
+  }
+
+  await database.runAsync(
+    `UPDATE account_groups
+     SET name = ?,
+         type = ?
+     WHERE id = ?;`,
+    trimmedName,
+    input.type,
+    id
+  );
+}
+
+export async function deleteAccountGroup(
+  id: number,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  const database = await resolveDb(db);
+
+  const totalRow = await database.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM account_groups;'
+  );
+  if ((totalRow?.count ?? 0) <= 1) {
+    throw new Error('Minimal harus tersedia satu jenis aset.');
+  }
+
+  const usedRow = await database.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM accounts WHERE group_id = ?;',
+    id
+  );
+  const usedCount = usedRow?.count ?? 0;
+  if (usedCount > 0) {
+    throw new Error(
+      `Jenis aset ini masih dipakai oleh ${usedCount} aset. Pindahkan atau hapus aset tersebut terlebih dahulu.`
+    );
+  }
+
+  await database.runAsync('DELETE FROM account_groups WHERE id = ?;', id);
 }
 
 export async function getAccounts(

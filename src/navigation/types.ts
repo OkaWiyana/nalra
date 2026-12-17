@@ -39,4 +39,5 @@ export type RootStackParamList = {
     percentage: number;
   };
   Categories: undefined;
+  AccountGroups: undefined;
 };

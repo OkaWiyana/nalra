@@ -11,6 +11,7 @@ import {
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountDetailScreen } from '../screens/AccountDetailScreen';
+import { AccountGroupsScreen } from '../screens/AccountGroupsScreen';
 import { AccountsScreen } from '../screens/AccountsScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
 import { CategoryTransactionsScreen } from '../screens/CategoryTransactionsScreen';
@@ -148,6 +149,10 @@ export function RootNavigator() {
       <Stack.Screen
         name="Categories"
         component={CategoriesScreen}
+      />
+      <Stack.Screen
+        name="AccountGroups"
+        component={AccountGroupsScreen}
       />
     </Stack.Navigator>
   );

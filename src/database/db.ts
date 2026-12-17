@@ -179,6 +179,32 @@ const MIGRATIONS: readonly Migration[] = [
       await ensureAllExternalUids(db);
     },
   },
+  {
+    version: 7,
+    up: async (db) => {
+      // Pulihkan grup bawaan (seperti E-Wallet) jika terhapus oleh impor .mmbak sebelumnya,
+      // tanpa menduplikasi grup bernama sama yang sudah ada.
+      for (const group of DEFAULT_ACCOUNT_GROUPS) {
+        const existing = await db.getFirstAsync<{ id: number }>(
+          `SELECT id FROM account_groups
+           WHERE external_uid = ? OR LOWER(TRIM(name)) = LOWER(TRIM(?))
+           LIMIT 1;`,
+          group.external_uid,
+          group.name
+        );
+        if (!existing) {
+          await db.runAsync(
+            `INSERT INTO account_groups (name, type, order_seq, external_uid)
+             VALUES (?, ?, ?, ?);`,
+            group.name,
+            group.type,
+            group.order_seq,
+            group.external_uid
+          );
+        }
+      }
+    },
+  },
 ];
 
 const DEVICE_INSTALL_ID_KEY = 'device_install_id';

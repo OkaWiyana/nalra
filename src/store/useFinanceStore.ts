@@ -5,8 +5,10 @@ import {
   calculateBalanceSummary,
   calculateMonthlySummary,
   createAccount,
+  createAccountGroup,
   createCategory,
   createTransaction,
+  deleteAccountGroup,
   deleteAccountPermanently,
   deleteCategory,
   deleteTransaction,
@@ -19,11 +21,14 @@ import {
   setThemeModeSetting,
   setUseSubCategoriesSetting,
   updateAccount,
+  updateAccountGroup,
   updateCategory,
   updateTransaction,
 } from '../database/queries';
 import type {
   AccountGroup,
+  AccountGroupInput,
+  AccountGroupUpdateInput,
   AccountInput,
   AccountUpdateInput,
   AccountWithGroup,
@@ -58,6 +63,9 @@ export interface FinanceState {
   loadAccounts: () => Promise<void>;
   loadCategories: () => Promise<void>;
   loadTransactionsForMonth: (monthStr?: string) => Promise<void>;
+  addAccountGroup: (input: AccountGroupInput) => Promise<number>;
+  editAccountGroup: (id: number, input: AccountGroupUpdateInput) => Promise<void>;
+  removeAccountGroup: (id: number) => Promise<void>;
   addAccount: (input: AccountInput) => Promise<number>;
   editAccount: (id: number, input: AccountUpdateInput) => Promise<void>;
   archiveAccountById: (id: number, isArchived?: boolean) => Promise<void>;
@@ -178,6 +186,40 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
         isLoading: false,
         error: getErrorMessage(error),
       });
+    }
+  },
+
+  addAccountGroup: async (input) => {
+    set({ error: null });
+    try {
+      const id = await createAccountGroup(input);
+      await get().loadAccounts();
+      return id;
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+      throw error;
+    }
+  },
+
+  editAccountGroup: async (id, input) => {
+    set({ error: null });
+    try {
+      await updateAccountGroup(id, input);
+      await get().loadAccounts();
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+      throw error;
+    }
+  },
+
+  removeAccountGroup: async (id) => {
+    set({ error: null });
+    try {
+      await deleteAccountGroup(id);
+      await get().loadAccounts();
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+      throw error;
     }
   },
 

@@ -20,6 +20,16 @@ export interface AccountGroup {
   external_uid: string | null;
 }
 
+export interface AccountGroupInput {
+  name: string;
+  type: AccountGroupType;
+}
+
+export interface AccountGroupUpdateInput {
+  name: string;
+  type: AccountGroupType;
+}
+
 export interface Account {
   id: number;
   group_id: number;
