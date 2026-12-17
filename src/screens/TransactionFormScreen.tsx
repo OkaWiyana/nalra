@@ -22,6 +22,8 @@ import {
   Camera,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ImagePlus,
   Plus,
   Trash2,
@@ -29,6 +31,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { AccountFormModal } from '../components/AccountFormModal';
+import { BottomSheetModal } from '../components/BottomSheetModal';
 import { CategoryFormModal } from '../components/CategoryFormModal';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { DatePickerModal } from '../components/DatePickerModal';
@@ -53,7 +56,12 @@ import {
   formatFullDate,
   toDateStr,
 } from '../utils/date';
-import { resolveReceiptUri, saveReceiptImage } from '../utils/receipt';
+import {
+  parseReceiptUris,
+  resolveReceiptUri,
+  saveReceiptImage,
+  serializeReceiptUris,
+} from '../utils/receipt';
 
 type FormRouteProp = RouteProp<RootStackParamList, 'TransactionForm'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -111,8 +119,8 @@ export function TransactionFormScreen() {
   const [mindfulTag, setMindfulTag] = useState<MindfulTag | null>(
     editingTx?.mindful_tag ?? null
   );
-  const [receiptUri, setReceiptUri] = useState<string | null>(
-    editingTx?.receipt_uri ?? null
+  const [receiptUris, setReceiptUris] = useState<string[]>(() =>
+    parseReceiptUris(editingTx?.receipt_uri)
   );
 
   const [isDateModalOpen, setIsDateModalOpen] = useState(false);
@@ -123,7 +131,9 @@ export function TransactionFormScreen() {
   >(null);
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [pickerParentId, setPickerParentId] = useState<number | null>(null);
-  const [isReceiptPreviewOpen, setIsReceiptPreviewOpen] = useState(false);
+  const [previewReceiptIndex, setPreviewReceiptIndex] = useState<number | null>(
+    null
+  );
   const [isPickingImage, setIsPickingImage] = useState(false);
   const [accountModalTarget, setAccountModalTarget] = useState<'source' | 'dest'>('source');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -347,14 +357,18 @@ export function TransactionFormScreen() {
       setIsPickingImage(true);
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
+        allowsMultipleSelection: true,
         quality: 0.8,
         base64: true,
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        const asset = result.assets[0];
-        const savedPath = await saveReceiptImage(asset.uri, asset.base64);
-        setReceiptUri(savedPath);
+        const addedPaths: string[] = [];
+        for (const asset of result.assets) {
+          const savedPath = await saveReceiptImage(asset.uri, asset.base64);
+          addedPaths.push(savedPath);
+        }
+        setReceiptUris((prev) => [...prev, ...addedPaths]);
       }
     } catch (error) {
       showNalraDialog({
@@ -396,7 +410,7 @@ export function TransactionFormScreen() {
       if (!result.canceled && result.assets.length > 0) {
         const asset = result.assets[0];
         const savedPath = await saveReceiptImage(asset.uri, asset.base64);
-        setReceiptUri(savedPath);
+        setReceiptUris((prev) => [...prev, savedPath]);
       }
     } catch (error) {
       showNalraDialog({
@@ -455,7 +469,7 @@ export function TransactionFormScreen() {
         title: title.trim() || null,
         note: note.trim() || null,
         mindful_tag: txType === 'expense' ? mindfulTag : null,
-        receipt_uri: receiptUri,
+        receipt_uri: serializeReceiptUris(receiptUris),
         date_str: dateStr,
         timestamp,
       };
@@ -518,7 +532,32 @@ export function TransactionFormScreen() {
         ? theme.semantic.expense
         : theme.semantic.transfer;
 
-  const resolvedPreviewUri = resolveReceiptUri(receiptUri);
+  const resolvedReceipts = useMemo(
+    () =>
+      receiptUris
+        .map((stored) => ({
+          stored,
+          preview: resolveReceiptUri(stored),
+        }))
+        .filter((item): item is { stored: string; preview: string } =>
+          Boolean(item.preview)
+        ),
+    [receiptUris]
+  );
+
+  const activePreviewItem =
+    previewReceiptIndex !== null
+      ? (resolvedReceipts[previewReceiptIndex] ?? null)
+      : null;
+
+  const handleRemoveReceiptAt = (indexToRemove: number) => {
+    setReceiptUris((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setPreviewReceiptIndex((prev) => {
+      if (prev === null) return null;
+      if (prev === indexToRemove) return null;
+      return prev > indexToRemove ? prev - 1 : prev;
+    });
+  };
 
   // Jika transaksi edit punya kategori dari tipe berbeda atau tanpa kategori
   const hasMismatchedTypeCategory =
@@ -920,74 +959,84 @@ export function TransactionFormScreen() {
             ) : null}
           </View>
 
-          {/* Bukti Nota / Foto */}
+          {/* Bukti Nota / Foto (Multi-foto) */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.fieldLabel}>Bukti Nota / Foto (Opsional)</Text>
-            {resolvedPreviewUri ? (
-              <View style={styles.receiptCard}>
-                <Pressable
-                  onPress={() => setIsReceiptPreviewOpen(true)}
-                  style={styles.receiptImageTap}
-                >
-                  <Image
-                    source={{ uri: resolvedPreviewUri }}
-                    style={styles.receiptThumbnail}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.receiptInfo}>
-                    <Text style={styles.receiptTitle}>Bukti Nota Terlampir</Text>
-                    <Text style={styles.receiptSubtitle}>
-                      Ketuk gambar untuk memperbesar
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  onPress={() => setReceiptUri(null)}
-                  hitSlop={8}
-                  style={styles.removeReceiptBtn}
-                >
-                  <Trash2
-                    size={18}
-                    color={theme.semantic.expense}
-                    strokeWidth={layout.iconStrokeWidth}
-                  />
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.receiptActionRow}>
-                <Pressable
-                  onPress={() => void handlePickFromGallery()}
-                  disabled={isPickingImage}
-                  style={({ pressed }) => [
-                    styles.receiptPickBtn,
-                    pressed && styles.dateButtonPressed,
-                  ]}
-                >
-                  <ImagePlus
-                    size={18}
-                    color={theme.brand.tint}
-                    strokeWidth={layout.iconStrokeWidth}
-                  />
-                  <Text style={styles.receiptPickText}>Pilih dari Galeri</Text>
-                </Pressable>
+            <Text style={styles.fieldLabel}>
+              Bukti Nota / Foto{' '}
+              {resolvedReceipts.length > 0
+                ? `(${resolvedReceipts.length} terlampir)`
+                : '(Opsional)'}
+            </Text>
 
-                <Pressable
-                  onPress={() => void handleTakePhoto()}
-                  disabled={isPickingImage}
-                  style={({ pressed }) => [
-                    styles.receiptPickBtn,
-                    pressed && styles.dateButtonPressed,
-                  ]}
-                >
-                  <Camera
-                    size={18}
-                    color={theme.brand.tint}
-                    strokeWidth={layout.iconStrokeWidth}
-                  />
-                  <Text style={styles.receiptPickText}>Ambil Foto</Text>
-                </Pressable>
-              </View>
-            )}
+            {resolvedReceipts.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.receiptStrip}
+              >
+                {resolvedReceipts.map((item, idx) => (
+                  <View key={`${item.stored}-${idx}`} style={styles.receiptThumbWrap}>
+                    <Pressable
+                      onPress={() => setPreviewReceiptIndex(idx)}
+                      style={styles.receiptThumbTap}
+                    >
+                      <Image
+                        source={{ uri: item.preview }}
+                        style={styles.receiptThumbImage}
+                        resizeMode="cover"
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleRemoveReceiptAt(idx)}
+                      hitSlop={6}
+                      style={styles.receiptThumbRemove}
+                      accessibilityRole="button"
+                      accessibilityLabel="Hapus foto nota"
+                    >
+                      <X size={13} color="#FFFFFF" strokeWidth={2.5} />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : null}
+
+            <View style={styles.receiptActionRow}>
+              <Pressable
+                onPress={() => void handlePickFromGallery()}
+                disabled={isPickingImage}
+                style={({ pressed }) => [
+                  styles.receiptPickBtn,
+                  pressed && styles.dateButtonPressed,
+                ]}
+              >
+                <ImagePlus
+                  size={18}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+                <Text style={styles.receiptPickText}>
+                  {resolvedReceipts.length > 0 ? 'Tambah dari Galeri' : 'Pilih dari Galeri'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleTakePhoto()}
+                disabled={isPickingImage}
+                style={({ pressed }) => [
+                  styles.receiptPickBtn,
+                  pressed && styles.dateButtonPressed,
+                ]}
+              >
+                <Camera
+                  size={18}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+                <Text style={styles.receiptPickText}>
+                  {resolvedReceipts.length > 0 ? 'Foto Lagi' : 'Ambil Foto'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {txType === 'expense' ? (
@@ -1074,18 +1123,11 @@ export function TransactionFormScreen() {
       />
 
       {/* Bottom Sheet Pemilih Aset */}
-      <Modal
+      <BottomSheetModal
         visible={assetPickerTarget !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAssetPickerTarget(null)}
+        onClose={() => setAssetPickerTarget(null)}
+        maxHeight="78%"
       >
-        <View style={styles.pickerBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setAssetPickerTarget(null)}
-          />
-          <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
               <Text style={styles.pickerTitle}>
                 {assetPickerTarget === 'dest'
@@ -1194,23 +1236,14 @@ export function TransactionFormScreen() {
                 </View>
               ))}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Bottom Sheet Pemilih Kategori */}
-      <Modal
+      <BottomSheetModal
         visible={isCategoryPickerOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsCategoryPickerOpen(false)}
+        onClose={() => setIsCategoryPickerOpen(false)}
+        maxHeight="78%"
       >
-        <View style={styles.pickerBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setIsCategoryPickerOpen(false)}
-          />
-          <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
               <View style={styles.pickerTitleLeft}>
                 {pickerParentCategory ? (
@@ -1411,29 +1444,87 @@ export function TransactionFormScreen() {
                 </View>
               )}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       <Modal
-        visible={isReceiptPreviewOpen && Boolean(resolvedPreviewUri)}
+        visible={activePreviewItem !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setIsReceiptPreviewOpen(false)}
+        onRequestClose={() => setPreviewReceiptIndex(null)}
       >
         <View style={styles.previewBackdrop}>
-          <Pressable
-            onPress={() => setIsReceiptPreviewOpen(false)}
-            style={styles.previewCloseBtn}
-          >
-            <X size={24} color="#FFFFFF" strokeWidth={2.2} />
-          </Pressable>
-          {resolvedPreviewUri ? (
+          <View style={styles.previewTopBar}>
+            <Text style={styles.previewCounterText}>
+              {previewReceiptIndex !== null
+                ? `${previewReceiptIndex + 1} / ${resolvedReceipts.length}`
+                : ''}
+            </Text>
+            <View style={styles.previewTopActions}>
+              {previewReceiptIndex !== null ? (
+                <Pressable
+                  onPress={() => handleRemoveReceiptAt(previewReceiptIndex)}
+                  style={styles.previewActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hapus foto ini"
+                >
+                  <Trash2 size={20} color="#FFFFFF" strokeWidth={2.1} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => setPreviewReceiptIndex(null)}
+                style={styles.previewActionBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup pratinjau"
+              >
+                <X size={22} color="#FFFFFF" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+          </View>
+
+          {activePreviewItem ? (
             <Image
-              source={{ uri: resolvedPreviewUri }}
+              source={{ uri: activePreviewItem.preview }}
               style={styles.previewImage}
               resizeMode="contain"
             />
+          ) : null}
+
+          {resolvedReceipts.length > 1 && previewReceiptIndex !== null ? (
+            <View style={styles.previewNavRow}>
+              <Pressable
+                disabled={previewReceiptIndex === 0}
+                onPress={() =>
+                  setPreviewReceiptIndex((prev) =>
+                    prev !== null && prev > 0 ? prev - 1 : prev
+                  )
+                }
+                style={[
+                  styles.previewNavBtn,
+                  previewReceiptIndex === 0 && styles.previewNavBtnDisabled,
+                ]}
+              >
+                <ChevronLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
+                <Text style={styles.previewNavText}>Sebelumnya</Text>
+              </Pressable>
+              <Pressable
+                disabled={previewReceiptIndex >= resolvedReceipts.length - 1}
+                onPress={() =>
+                  setPreviewReceiptIndex((prev) =>
+                    prev !== null && prev < resolvedReceipts.length - 1
+                      ? prev + 1
+                      : prev
+                  )
+                }
+                style={[
+                  styles.previewNavBtn,
+                  previewReceiptIndex >= resolvedReceipts.length - 1 &&
+                    styles.previewNavBtnDisabled,
+                ]}
+              >
+                <Text style={styles.previewNavText}>Berikutnya</Text>
+                <ChevronRight size={22} color="#FFFFFF" strokeWidth={2.2} />
+              </Pressable>
+            </View>
           ) : null}
         </View>
       </Modal>
@@ -1524,21 +1615,26 @@ const createStyles = (theme: ThemeColors) =>
       marginRight: spacing.sm,
     },
     amountInput: {
-      minWidth: 26,
-      flexShrink: 1,
-      ...typography.displayAmount,
-      paddingVertical: 0,
-      paddingHorizontal: 0,
+      flex: 1,
+      fontSize: 28,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
+      paddingVertical: 4,
+      paddingHorizontal: 2,
     },
     amountCentComma: {
-      ...typography.displayAmount,
+      fontSize: 28,
+      fontWeight: '700',
       marginLeft: 1,
     },
     amountCentInput: {
       width: 44,
-      ...typography.displayAmount,
-      paddingVertical: 0,
-      paddingHorizontal: 0,
+      fontSize: 28,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+      paddingVertical: 4,
+      paddingHorizontal: 1,
     },
     sectionBlock: {
       marginBottom: spacing.lg,
@@ -1652,20 +1748,6 @@ const createStyles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
       color: theme.text.secondary,
       marginTop: 1,
-    },
-    pickerBackdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      justifyContent: 'flex-end',
-    },
-    pickerSheet: {
-      maxHeight: '78%',
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
     },
     pickerHeader: {
       flexDirection: 'row',
@@ -1882,42 +1964,39 @@ const createStyles = (theme: ThemeColors) =>
       fontWeight: '600',
       color: theme.brand.tint,
     },
-    receiptCard: {
+    receiptStrip: {
       flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.surface.card,
+      gap: spacing.sm,
+      paddingBottom: spacing.sm,
+    },
+    receiptThumbWrap: {
+      position: 'relative',
+      width: 80,
+      height: 80,
+    },
+    receiptThumbTap: {
+      width: 80,
+      height: 80,
       borderRadius: radius.input,
       borderWidth: 1,
       borderColor: theme.border.default,
-      padding: spacing.sm,
-    },
-    receiptImageTap: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-    },
-    receiptThumbnail: {
-      width: 52,
-      height: 52,
-      borderRadius: 8,
+      overflow: 'hidden',
       backgroundColor: theme.surface.subtle,
     },
-    receiptInfo: {
-      flex: 1,
+    receiptThumbImage: {
+      width: '100%',
+      height: '100%',
     },
-    receiptTitle: {
-      ...typography.bodyTitle,
-      fontSize: 14,
-      color: theme.text.primary,
-    },
-    receiptSubtitle: {
-      ...typography.bodyCaption,
-      color: theme.text.secondary,
-      marginTop: 2,
-    },
-    removeReceiptBtn: {
-      padding: spacing.sm,
+    receiptThumbRemove: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: 'rgba(192, 86, 75, 0.92)',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     previewBackdrop: {
       flex: 1,
@@ -1926,11 +2005,28 @@ const createStyles = (theme: ThemeColors) =>
       alignItems: 'center',
       padding: spacing.lg,
     },
-    previewCloseBtn: {
+    previewTopBar: {
       position: 'absolute',
-      top: 48,
+      top: 44,
+      left: 20,
       right: 20,
       zIndex: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    previewCounterText: {
+      fontSize: 15,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: '#FFFFFF',
+    },
+    previewTopActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    previewActionBtn: {
       width: 40,
       height: 40,
       borderRadius: 20,
@@ -1940,7 +2036,33 @@ const createStyles = (theme: ThemeColors) =>
     },
     previewImage: {
       width: '100%',
-      height: '80%',
+      height: '72%',
+    },
+    previewNavRow: {
+      position: 'absolute',
+      bottom: 40,
+      left: 20,
+      right: 20,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    previewNavBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.pill,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+    },
+    previewNavBtnDisabled: {
+      opacity: 0.35,
+    },
+    previewNavText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: '#FFFFFF',
     },
     tagRow: {
       flexDirection: 'row',

@@ -6,6 +6,7 @@ import { useTheme } from '../theme/useTheme';
 import type { TransactionWithDetails } from '../types/finance';
 import { formatIDR } from '../utils/currency';
 import { formatTime } from '../utils/date';
+import { parseReceiptUris } from '../utils/receipt';
 import { CategoryIcon } from './CategoryIcon';
 
 interface TransactionItemProps {
@@ -49,6 +50,8 @@ export function TransactionItem({
 }: TransactionItemProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const useSubCategories = true;
+  const receiptCount = parseReceiptUris(transaction.receipt_uri).length;
   const amountColor = getAmountColor(transaction.type, theme);
   const badgeBackground = getBadgeBackground(transaction.type, theme);
 
@@ -102,8 +105,13 @@ export function TransactionItem({
               </Text>
             </View>
           ) : null}
-          {transaction.receipt_uri ? (
-            <ImageIcon size={12} color={theme.text.secondary} strokeWidth={2} />
+          {receiptCount > 0 ? (
+            <View style={styles.receiptBadge}>
+              <ImageIcon size={12} color={theme.text.secondary} strokeWidth={2} />
+              {receiptCount > 1 ? (
+                <Text style={styles.receiptCountText}>{receiptCount}</Text>
+              ) : null}
+            </View>
           ) : null}
         </View>
         <Text style={styles.subtitle} numberOfLines={1}>
@@ -168,6 +176,17 @@ const createStyles = (theme: ThemeColors) =>
     tagText: {
       fontSize: 10,
       fontWeight: '600',
+      color: theme.text.secondary,
+    },
+    receiptBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    receiptCountText: {
+      fontSize: 10,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
       color: theme.text.secondary,
     },
     subtitle: {

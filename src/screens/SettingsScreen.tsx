@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react-native';
 import appConfig from '../../app.json';
+import { BottomSheetModal } from '../components/BottomSheetModal';
 import { ImportResultModal } from '../components/ImportResultModal';
 import { NalraLogo } from '../components/NalraLogo';
 import { NalraRestoreModal } from '../components/NalraRestoreModal';
@@ -811,18 +812,11 @@ export function SettingsScreen() {
         onClose={() => setIsUpdateModalOpen(false)}
       />
 
-      <Modal
+      <BottomSheetModal
         visible={isAboutOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsAboutOpen(false)}
+        onClose={() => setIsAboutOpen(false)}
+        maxHeight="82%"
       >
-        <View style={styles.aboutBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setIsAboutOpen(false)}
-          />
-          <View style={styles.aboutSheet}>
             <View style={styles.aboutSheetHeader}>
               <View style={styles.aboutSheetBrand}>
                 <NalraLogo size={44} />
@@ -904,9 +898,7 @@ export function SettingsScreen() {
                 </Text>
               </View>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
     </SafeAreaView>
   );
 }
@@ -1104,20 +1096,6 @@ const createStyles = (theme: ThemeColors) =>
       textAlign: 'center',
       marginTop: spacing.xs,
       marginBottom: spacing.lg,
-    },
-    aboutBackdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(20, 28, 25, 0.6)',
-      justifyContent: 'flex-end',
-    },
-    aboutSheet: {
-      maxHeight: '82%',
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
     },
     aboutSheetHeader: {
       flexDirection: 'row',

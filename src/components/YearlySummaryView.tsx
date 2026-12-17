@@ -12,6 +12,8 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  FileText,
+  Printer,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react-native';
@@ -19,6 +21,7 @@ import {
   getWeeklyBreakdownForMonth,
   getYearlyMonthlyBreakdown,
 } from '../database/queries';
+import { showNalraDialog } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -26,6 +29,10 @@ import type {
   MonthlyBreakdownItem,
   WeeklyBreakdownItem,
 } from '../types/finance';
+import {
+  printClosingReport,
+  shareClosingReportPdf,
+} from '../utils/closingReportPdf';
 import { formatIDR } from '../utils/currency';
 import { INDONESIAN_MONTHS } from '../utils/date';
 
@@ -41,9 +48,12 @@ export function YearlySummaryView({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const storeTransactions = useFinanceStore((s) => s.transactions);
+  const accounts = useFinanceStore((s) => s.accounts);
+  const balanceSummary = useFinanceStore((s) => s.balanceSummary);
 
   const [monthsData, setMonthsData] = useState<MonthlyBreakdownItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isPrinting, setIsPrinting] = useState<'print' | 'pdf' | null>(null);
   const [expandedMonthStr, setExpandedMonthStr] = useState<string | null>(null);
   const [weeklyCache, setWeeklyCache] = useState<
     Record<string, WeeklyBreakdownItem[]>
@@ -118,6 +128,42 @@ export function YearlySummaryView({
       activeMonths,
     };
   }, [monthsData]);
+
+  const handleExportClosing = async (mode: 'print' | 'pdf') => {
+    if (isPrinting !== null) {
+      return;
+    }
+    setIsPrinting(mode);
+    try {
+      const payload = {
+        year,
+        monthsData,
+        totalIncome: yearTotals.totalIncome,
+        totalExpense: yearTotals.totalExpense,
+        netCashflow: yearTotals.netCashflow,
+        avgMonthlyExpense: yearTotals.avgMonthlyExpense,
+        savingsRate: yearTotals.savingsRate,
+        accounts,
+        balanceSummary,
+      };
+      if (mode === 'print') {
+        await printClosingReport(payload);
+      } else {
+        await shareClosingReportPdf(payload);
+      }
+    } catch (error) {
+      showNalraDialog({
+        title: mode === 'print' ? 'Gagal Mencetak Laporan' : 'Gagal Membuat PDF',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Terjadi kendala saat menyiapkan dokumen Rekap Tutup Buku.',
+        tone: 'danger',
+      });
+    } finally {
+      setIsPrinting(null);
+    }
+  };
 
   const renderYearHeader = () => {
     const isSurplus = yearTotals.netCashflow >= 0;
@@ -218,6 +264,51 @@ export function YearlySummaryView({
               </Text>
             </View>
           ) : null}
+
+          <View style={styles.closingActionsRow}>
+            <Pressable
+              onPress={() => void handleExportClosing('print')}
+              disabled={isPrinting !== null}
+              style={({ pressed }) => [
+                styles.closingActionBtn,
+                pressed && styles.closingActionBtnPressed,
+                isPrinting !== null && styles.closingActionBtnDisabled,
+              ]}
+            >
+              {isPrinting === 'print' ? (
+                <ActivityIndicator size="small" color={theme.brand.tint} />
+              ) : (
+                <Printer
+                  size={16}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              )}
+              <Text style={styles.closingActionText}>Cetak</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleExportClosing('pdf')}
+              disabled={isPrinting !== null}
+              style={({ pressed }) => [
+                styles.closingActionBtn,
+                styles.closingActionBtnPrimary,
+                pressed && styles.closingActionBtnPressed,
+                isPrinting !== null && styles.closingActionBtnDisabled,
+              ]}
+            >
+              {isPrinting === 'pdf' ? (
+                <ActivityIndicator size="small" color={theme.text.onPrimary} />
+              ) : (
+                <FileText
+                  size={16}
+                  color={theme.text.onPrimary}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              )}
+              <Text style={styles.closingActionPrimaryText}>Simpan / Bagikan PDF</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.listHeaderRow}>
@@ -481,6 +572,49 @@ const createStyles = (theme: ThemeColors) =>
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
       color: theme.text.primary,
+    },
+    closingActionsRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+      paddingTop: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border.default,
+    },
+    closingActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.input,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      backgroundColor: theme.surface.background,
+    },
+    closingActionBtnPrimary: {
+      flex: 1,
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    closingActionBtnPressed: {
+      opacity: 0.82,
+    },
+    closingActionBtnDisabled: {
+      opacity: 0.6,
+    },
+    closingActionText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.brand.tint,
+    },
+    closingActionPrimaryText: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.onPrimary,
     },
     listHeaderRow: {
       flexDirection: 'row',

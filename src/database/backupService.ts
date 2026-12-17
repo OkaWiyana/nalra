@@ -17,9 +17,11 @@ import type {
 import { roundCurrency } from '../utils/currency';
 import { formatTime, toDateStr } from '../utils/date';
 import {
+  parseReceiptUris,
   readReceiptAsBase64,
   resolveReceiptUri,
   restoreReceiptFromBase64,
+  serializeReceiptUris,
 } from '../utils/receipt';
 
 const BACKUP_FILE_PREFIX = 'nalra-backup-';
@@ -280,8 +282,8 @@ export async function exportNalraBackup(): Promise<{
 
   const uniqueReceiptPaths = new Set<string>();
   for (const tx of transactions) {
-    if (tx.receipt_uri) {
-      uniqueReceiptPaths.add(tx.receipt_uri);
+    for (const path of parseReceiptUris(tx.receipt_uri)) {
+      uniqueReceiptPaths.add(path);
     }
   }
 
@@ -665,12 +667,9 @@ export async function restoreNalraBackup(
     receiptsRestored,
   };
 
-  const resolveRestoredReceipt = (
-    rawUri: string | null | undefined
+  const resolveSingleRestoredReceipt = (
+    rawUri: string
   ): string | null => {
-    if (!rawUri) {
-      return null;
-    }
     if (receiptPathMap.has(rawUri)) {
       return receiptPathMap.get(rawUri) ?? null;
     }
@@ -692,6 +691,19 @@ export async function restoreNalraBackup(
       return null;
     }
     return null;
+  };
+
+  const resolveRestoredReceipt = (
+    rawUri: string | null | undefined
+  ): string | null => {
+    const items = parseReceiptUris(rawUri);
+    if (items.length === 0) {
+      return null;
+    }
+    const resolvedItems = items
+      .map((item) => resolveSingleRestoredReceipt(item))
+      .filter((item): item is string => Boolean(item));
+    return serializeReceiptUris(resolvedItems);
   };
 
   await db.withTransactionAsync(async () => {

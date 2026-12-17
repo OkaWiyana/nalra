@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   Smartphone,
   X,
 } from 'lucide-react-native';
+import { BottomSheetModal } from './BottomSheetModal';
 import type { PreparedNalraBackup } from '../database/backupService';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -42,15 +42,7 @@ export function NalraRestoreModal({
     : 'Format database (.db)';
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
+    <BottomSheetModal visible={visible} onClose={onClose} backdropOpacity={0.58}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <FolderSync
@@ -159,27 +151,12 @@ export function NalraRestoreModal({
               </Text>
             </View>
           </Pressable>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.58)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
-    },
     header: {
       flexDirection: 'row',
       alignItems: 'center',

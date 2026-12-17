@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Archive, RotateCcw, Trash2, X } from 'lucide-react-native';
+import { BottomSheetModal } from './BottomSheetModal';
 import { getAccountTransactionCount } from '../database/queries';
 import type { NalraDialogConfig } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
@@ -268,18 +266,18 @@ export function AccountFormModal({
   const selectedGroup = accountGroups.find((g) => g.id === selectedGroupId);
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      maxHeight="90%"
+      keyboardAvoiding
+      overlayContent={
+        <NalraInlineDialog
+          config={inlineDialog}
+          onDismiss={() => setInlineDialog(null)}
+        />
+      }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>
               {isEditing ? 'Edit Aset' : 'Tambah Aset'}
@@ -491,33 +489,12 @@ export function AccountFormModal({
               </View>
             ) : null}
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-
-      <NalraInlineDialog
-        config={inlineDialog}
-        onDismiss={() => setInlineDialog(null)}
-      />
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      maxHeight: '90%',
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
-    },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -614,23 +591,28 @@ const createStyles = (theme: ThemeColors) =>
       marginRight: spacing.sm,
     },
     amountInput: {
-      minWidth: 20,
-      flexShrink: 1,
+      flex: 1,
       paddingVertical: spacing.md,
-      paddingHorizontal: 0,
-      ...typography.amountRow,
+      paddingHorizontal: 2,
+      fontSize: 16,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
       color: theme.text.primary,
     },
     centComma: {
-      ...typography.amountRow,
+      fontSize: 16,
+      fontWeight: '600',
       color: theme.text.secondary,
       marginLeft: 1,
     },
     centInput: {
-      width: 30,
+      width: 28,
       paddingVertical: spacing.md,
-      paddingHorizontal: 0,
-      ...typography.amountRow,
+      paddingHorizontal: 1,
+      fontSize: 16,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
       color: theme.text.secondary,
     },
     helperText: {

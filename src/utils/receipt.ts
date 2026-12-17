@@ -11,6 +11,49 @@ function getReceiptsDirectory(): Directory {
 }
 
 /**
+ * Memecah nilai kolom `receipt_uri` (string tunggal lama atau JSON array) menjadi array path.
+ */
+export function parseReceiptUris(
+  storedValue: string | null | undefined
+): string[] {
+  if (!storedValue) {
+    return [];
+  }
+  const trimmed = storedValue.trim();
+  if (!trimmed) {
+    return [];
+  }
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (item): item is string =>
+            typeof item === 'string' && item.trim().length > 0
+        );
+      }
+    } catch {
+      // Fallback jika bukan JSON valid
+    }
+  }
+  return [trimmed];
+}
+
+/**
+ * Menggabungkan array path bukti nota agar kompatibel ke kolom `receipt_uri`.
+ */
+export function serializeReceiptUris(uris: readonly string[]): string | null {
+  const clean = uris.map((u) => u.trim()).filter((u) => u.length > 0);
+  if (clean.length === 0) {
+    return null;
+  }
+  if (clean.length === 1) {
+    return clean[0];
+  }
+  return JSON.stringify(clean);
+}
+
+/**
  * Mengubah nilai `receipt_uri` yang tersimpan di DB (nama file relatif atau URI)
  * menjadi URI lengkap yang bisa dirender oleh komponen `<Image>`.
  */
@@ -57,23 +100,23 @@ export async function saveReceiptImage(
 }
 
 /**
- * Menghapus file bukti nota dari penyimpanan lokal jika ada.
+ * Menghapus file bukti nota (mendukung 1 maupun multi-foto) dari penyimpanan lokal.
  */
 export function deleteReceiptImage(storedPath: string | null | undefined): void {
-  if (!storedPath) {
-    return;
-  }
-  try {
-    const resolved = resolveReceiptUri(storedPath);
-    if (!resolved || !resolved.startsWith('file://')) {
-      return;
+  const uris = parseReceiptUris(storedPath);
+  for (const item of uris) {
+    try {
+      const resolved = resolveReceiptUri(item);
+      if (!resolved || !resolved.startsWith('file://')) {
+        continue;
+      }
+      const file = new File(resolved);
+      if (file.exists) {
+        file.delete();
+      }
+    } catch {
+      // Abaikan jika file sudah terhapus
     }
-    const file = new File(resolved);
-    if (file.exists) {
-      file.delete();
-    }
-  } catch {
-    // Abaikan jika file sudah terhapus
   }
 }
 

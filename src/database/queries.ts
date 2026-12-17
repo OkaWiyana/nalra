@@ -22,7 +22,11 @@ import type {
 } from '../types/finance';
 import { roundCurrency } from '../utils/currency';
 import { combineDateStrAndTime } from '../utils/date';
-import { deleteReceiptImage } from '../utils/receipt';
+import {
+  deleteReceiptImage,
+  parseReceiptUris,
+  serializeReceiptUris,
+} from '../utils/receipt';
 
 async function resolveDb(db?: SQLite.SQLiteDatabase): Promise<SQLite.SQLiteDatabase> {
   return db ?? getDatabase();
@@ -893,8 +897,11 @@ export async function updateTransaction(
       throw new Error('Transaksi tidak ditemukan.');
     }
 
-    if (existing.receipt_uri && existing.receipt_uri !== normalized.receipt_uri) {
-      oldReceiptToDelete = existing.receipt_uri;
+    const prevReceipts = parseReceiptUris(existing.receipt_uri);
+    const nextReceipts = new Set(parseReceiptUris(normalized.receipt_uri));
+    const removedReceipts = prevReceipts.filter((u) => !nextReceipts.has(u));
+    if (removedReceipts.length > 0) {
+      oldReceiptToDelete = serializeReceiptUris(removedReceipts);
     }
 
     // Balikkan saldo transaksi lama sebelum menerapkan perubahan baru

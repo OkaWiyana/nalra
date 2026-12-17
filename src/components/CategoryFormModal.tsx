@@ -1,15 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -22,6 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
+import { BottomSheetModal } from './BottomSheetModal';
 import type { NalraDialogConfig } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
@@ -52,6 +51,13 @@ export function CategoryFormModal({
 }: CategoryFormModalProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width: windowWidth } = useWindowDimensions();
+  const iconTileSize = useMemo(() => {
+    const innerWidth = Math.max(windowWidth - spacing.xl * 2, 240);
+    const cols = 5;
+    const gap = spacing.sm;
+    return Math.floor((innerWidth - gap * (cols - 1)) / cols);
+  }, [windowWidth]);
   const categories = useFinanceStore((s) => s.categories);
   const addCategory = useFinanceStore((s) => s.addCategory);
   const editCategory = useFinanceStore((s) => s.editCategory);
@@ -300,18 +306,18 @@ export function CategoryFormModal({
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      maxHeight="90%"
+      keyboardAvoiding
+      overlayContent={
+        <NalraInlineDialog
+          config={inlineDialog}
+          onDismiss={() => setInlineDialog(null)}
+        />
+      }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.headerTitleLeft}>
               {isPickingIcon ? (
@@ -462,29 +468,29 @@ export function CategoryFormModal({
                     {filteredIcons.map((iconName) => {
                       const selected = icon === iconName;
                       return (
-                        <View key={iconName} style={styles.iconTileCell}>
-                          <Pressable
-                            onPress={() => {
-                              setIcon(iconName);
-                              setIsPickingIcon(false);
-                              setIconSearch('');
-                            }}
-                            style={[
-                              styles.iconTile,
-                              selected && styles.iconTileSelected,
-                            ]}
-                          >
-                            <CategoryIcon
-                              name={iconName}
-                              size={21}
-                              color={
-                                selected
-                                  ? theme.text.onPrimary
-                                  : theme.brand.tint
-                              }
-                            />
-                          </Pressable>
-                        </View>
+                        <Pressable
+                          key={iconName}
+                          onPress={() => {
+                            setIcon(iconName);
+                            setIsPickingIcon(false);
+                            setIconSearch('');
+                          }}
+                          style={[
+                            styles.iconTile,
+                            { width: iconTileSize, height: iconTileSize },
+                            selected && styles.iconTileSelected,
+                          ]}
+                        >
+                          <CategoryIcon
+                            name={iconName}
+                            size={21}
+                            color={
+                              selected
+                                ? theme.text.onPrimary
+                                : theme.brand.tint
+                            }
+                          />
+                        </Pressable>
                       );
                     })}
                   </View>
@@ -736,33 +742,12 @@ export function CategoryFormModal({
             </Pressable>
             </ScrollView>
           )}
-        </View>
-      </KeyboardAvoidingView>
-
-      <NalraInlineDialog
-        config={inlineDialog}
-        onDismiss={() => setInlineDialog(null)}
-      />
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const createStyles = (theme: ThemeColors) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      maxHeight: '90%',
-      backgroundColor: theme.surface.card,
-      borderTopLeftRadius: radius.card + 4,
-      borderTopRightRadius: radius.card + 4,
-      padding: spacing.xl,
-      borderTopWidth: 1,
-      borderColor: theme.border.default,
-    },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -900,6 +885,7 @@ const createStyles = (theme: ThemeColors) =>
       color: theme.text.primary,
     },
     iconPickerContainer: {
+      width: '100%',
       flexShrink: 1,
     },
     iconSearchBar: {
@@ -923,26 +909,30 @@ const createStyles = (theme: ThemeColors) =>
     },
     iconCategoryTabs: {
       flexGrow: 0,
+      flexShrink: 0,
       marginBottom: spacing.sm,
     },
     iconCategoryTabsContent: {
       gap: spacing.xs + 2,
-      paddingVertical: 2,
+      paddingVertical: 4,
+      alignItems: 'center',
     },
     iconCategoryChip: {
       paddingHorizontal: spacing.md,
-      paddingVertical: 6,
+      paddingVertical: 8,
+      minHeight: 34,
       borderRadius: radius.pill,
       backgroundColor: theme.surface.subtle,
       borderWidth: 1,
       borderColor: theme.border.default,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     iconCategoryChipActive: {
       backgroundColor: theme.brand.primary,
       borderColor: theme.brand.primary,
     },
     iconCategoryChipText: {
-      ...typography.bodyCaption,
       fontSize: 12,
       fontWeight: '600',
       color: theme.text.secondary,
@@ -1032,16 +1022,10 @@ const createStyles = (theme: ThemeColors) =>
     iconGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      marginHorizontal: -4,
+      gap: spacing.sm,
       marginTop: spacing.xs,
     },
-    iconTileCell: {
-      width: '20%',
-      padding: 4,
-    },
     iconTile: {
-      width: '100%',
-      aspectRatio: 1,
       borderRadius: 12,
       backgroundColor: theme.surface.subtle,
       alignItems: 'center',
