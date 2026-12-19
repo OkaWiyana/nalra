@@ -205,6 +205,84 @@ const MIGRATIONS: readonly Migration[] = [
       }
     },
   },
+  {
+    version: 8,
+    up: async (db) => {
+      // Hapus awalan "basedata." dari hasil impor Money+ tanpa menerjemahkan bahasa aslinya
+      const stripBasedata = (raw: string): string =>
+        raw
+          .trim()
+          .slice('basedata.'.length)
+          .replace(/[_-]+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+      const txRows = await db.getAllAsync<{ id: number; title: string }>(
+        "SELECT id, title FROM transactions WHERE LOWER(title) LIKE 'basedata.%';"
+      );
+      for (const row of txRows) {
+        const cleaned = stripBasedata(row.title);
+        if (cleaned && cleaned !== row.title) {
+          await db.runAsync(
+            'UPDATE transactions SET title = ? WHERE id = ?;',
+            cleaned,
+            row.id
+          );
+        }
+      }
+
+      const catRows = await db.getAllAsync<{ id: number; name: string }>(
+        "SELECT id, name FROM categories WHERE LOWER(name) LIKE 'basedata.%';"
+      );
+      for (const row of catRows) {
+        const cleaned = stripBasedata(row.name);
+        if (cleaned && cleaned !== row.name) {
+          await db.runAsync(
+            'UPDATE categories SET name = ? WHERE id = ?;',
+            cleaned,
+            row.id
+          );
+        }
+      }
+    },
+  },
+  {
+    version: 9,
+    up: async (db) => {
+      // Kembalikan nama hasil impor Money+ yang sebelumnya sempat diterjemahkan otomatis ke Bahasa Indonesia
+      // (hanya menyentuh baris berawalan external_uid "moneyplus:", tidak menyentuh "Bunga" atau data manual)
+      const revertPairs: ReadonlyArray<[string, string]> = [
+        ['Tempat Tinggal', 'Residential'],
+        ['Hadiah', 'Gift'],
+        ['Komunikasi', 'Communication'],
+        ['Hiburan', 'Recreation'],
+        ['Kesehatan', 'Medical'],
+        ['Pajak', 'Tax'],
+        ['Pendidikan', 'Education'],
+        ['Sosial', 'Social'],
+        ['Gaji', 'Wage'],
+        ['Kerja Sampingan', 'Parttime Job'],
+        ['Investasi', 'Investment'],
+      ];
+
+      for (const [indo, eng] of revertPairs) {
+        await db.runAsync(
+          `UPDATE transactions
+           SET title = ?
+           WHERE external_uid LIKE 'moneyplus:%' AND title = ?;`,
+          eng,
+          indo
+        );
+        await db.runAsync(
+          `UPDATE categories
+           SET name = ?
+           WHERE external_uid LIKE 'moneyplus:%' AND name = ?;`,
+          eng,
+          indo
+        );
+      }
+    },
+  },
 ];
 
 const DEVICE_INSTALL_ID_KEY = 'device_install_id';
@@ -692,21 +770,34 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
 export async function resetDatabase(reseedDefaults = true): Promise<void> {
   await closeDatabase();
 
-  const rawDb = await SQLite.openDatabaseAsync(DATABASE_NAME);
+  let deletedFile = false;
   try {
-    await runExclusiveOrStandardTx(rawDb, async (txDb) => {
-      await txDb.execAsync(`
-        DROP TABLE IF EXISTS app_settings;
-        DROP TABLE IF EXISTS budgets;
-        DROP TABLE IF EXISTS transactions;
-        DROP TABLE IF EXISTS accounts;
-        DROP TABLE IF EXISTS categories;
-        DROP TABLE IF EXISTS account_groups;
-        PRAGMA user_version = 0;
-      `);
-    });
-  } finally {
-    await rawDb.closeAsync().catch(() => undefined);
+    await SQLite.deleteDatabaseAsync(DATABASE_NAME);
+    deletedFile = true;
+  } catch (deleteError) {
+    console.warn(
+      '[Nalra DB] deleteDatabaseAsync failed, falling back to DROP TABLE:',
+      deleteError
+    );
+  }
+
+  if (!deletedFile) {
+    const rawDb = await SQLite.openDatabaseAsync(DATABASE_NAME);
+    try {
+      await runExclusiveOrStandardTx(rawDb, async (txDb) => {
+        await txDb.execAsync(`
+          DROP TABLE IF EXISTS app_settings;
+          DROP TABLE IF EXISTS budgets;
+          DROP TABLE IF EXISTS transactions;
+          DROP TABLE IF EXISTS accounts;
+          DROP TABLE IF EXISTS categories;
+          DROP TABLE IF EXISTS account_groups;
+          PRAGMA user_version = 0;
+        `);
+      });
+    } finally {
+      await rawDb.closeAsync().catch(() => undefined);
+    }
   }
 
   clearAllReceiptImages();

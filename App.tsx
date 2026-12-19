@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -15,6 +15,10 @@ import { UpdateModal } from './src/components/UpdateModal';
 import { setDismissedUpdateVersion } from './src/database/queries';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import {
+  configureNotifications,
+  syncDailyReminder,
+} from './src/services/reminderService';
+import {
   checkForStartupUpdate,
   type AppReleaseInfo,
 } from './src/services/updateService';
@@ -24,6 +28,7 @@ import { radius, spacing, typography } from './src/theme/tokens';
 import { useTheme } from './src/theme/useTheme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotifications();
 
 export default function App() {
   const isInitialized = useFinanceStore((s) => s.isInitialized);
@@ -68,6 +73,24 @@ export default function App() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    if (!isInitialized || error) {
+      return;
+    }
+
+    void syncDailyReminder();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncDailyReminder();
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [isInitialized, error]);
 
   useEffect(() => {
     if (!isInitialized || !isSplashDone || error) {

@@ -15,6 +15,7 @@ interface ImportResultModalProps {
   visible: boolean;
   summary: MmbakImportSummary | null;
   nalraSummary?: NalraRestoreSummary | null;
+  importSourceLabel?: string;
   onClose: () => void;
 }
 
@@ -22,6 +23,7 @@ export function ImportResultModal({
   visible,
   summary,
   nalraSummary = null,
+  importSourceLabel = 'Realbyte (.mmbak)',
   onClose,
 }: ImportResultModalProps) {
   const theme = useTheme();
@@ -43,7 +45,7 @@ export function ImportResultModal({
     ? nalraSummary.mode === 'replace'
       ? `Seluruh data berhasil dipulihkan dari file cadangan Nalra (.${nalraSummary.sourceFormat}).`
       : `Data baru dari cadangan Nalra (.${nalraSummary.sourceFormat}) berhasil digabungkan tanpa duplikasi.`
-    : 'Data dari file backup Realbyte (.mmbak) berhasil diproses ke database lokal Nalra.';
+    : `Data dari file backup ${importSourceLabel} berhasil diproses ke database lokal Nalra.`;
 
   const statRows: Array<{ label: string; value: number; highlight?: boolean }> =
     isNalraRestore

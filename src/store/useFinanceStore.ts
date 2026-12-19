@@ -12,12 +12,15 @@ import {
   deleteAccountPermanently,
   deleteCategory,
   deleteTransaction,
+  DEFAULT_DAILY_REMINDER,
   getAccountGroups,
   getAccounts,
   getCategories,
+  getDailyReminderSettings,
   getThemeMode,
   getTransactionsByMonth,
   getUseSubCategories,
+  setDailyReminderSettings,
   setThemeModeSetting,
   setUseSubCategoriesSetting,
   updateAccount,
@@ -36,17 +39,20 @@ import type {
   Category,
   CategoryInput,
   CategoryUpdateInput,
+  DailyReminderSettings,
   MonthlySummary,
   ThemeMode,
   TransactionInput,
   TransactionWithDetails,
 } from '../types/finance';
+import { syncDailyReminder } from '../services/reminderService';
 import { shiftMonth, toMonthStr } from '../utils/date';
 
 export interface FinanceState {
   isInitialized: boolean;
   isLoading: boolean;
   error: string | null;
+  resetVersion: number;
   selectedMonth: string;
   accountGroups: AccountGroup[];
   accounts: AccountWithGroup[];
@@ -54,6 +60,7 @@ export interface FinanceState {
   categories: Category[];
   useSubCategories: boolean;
   themeMode: ThemeMode;
+  dailyReminder: DailyReminderSettings;
   transactions: TransactionWithDetails[];
   monthlySummary: MonthlySummary;
   balanceSummary: BalanceSummary;
@@ -75,6 +82,7 @@ export interface FinanceState {
   removeCategory: (id: number) => Promise<void>;
   setUseSubCategories: (enabled: boolean) => Promise<void>;
   setThemeMode: (mode: ThemeMode) => Promise<void>;
+  setDailyReminder: (settings: DailyReminderSettings) => Promise<void>;
   addTransaction: (input: TransactionInput) => Promise<number>;
   editTransaction: (id: number, input: TransactionInput) => Promise<void>;
   removeTransaction: (id: number) => Promise<void>;
@@ -110,6 +118,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   isInitialized: false,
   isLoading: false,
   error: null,
+  resetVersion: 0,
   selectedMonth: toMonthStr(),
   accountGroups: [],
   accounts: [],
@@ -117,6 +126,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   categories: [],
   useSubCategories: false,
   themeMode: 'system',
+  dailyReminder: DEFAULT_DAILY_REMINDER,
   transactions: [],
   monthlySummary: INITIAL_MONTHLY_SUMMARY,
   balanceSummary: INITIAL_BALANCE_SUMMARY,
@@ -339,11 +349,22 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     }
   },
 
+  setDailyReminder: async (settings) => {
+    set({ dailyReminder: settings, error: null });
+    try {
+      await setDailyReminderSettings(settings);
+      await syncDailyReminder(settings);
+    } catch (error) {
+      set({ error: getErrorMessage(error) });
+    }
+  },
+
   addTransaction: async (input) => {
     set({ error: null });
     try {
       const id = await createTransaction(input);
       await get().refreshAll();
+      void syncDailyReminder();
       return id;
     } catch (error) {
       set({ error: getErrorMessage(error) });
@@ -356,6 +377,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     try {
       await updateTransaction(id, input);
       await get().refreshAll();
+      void syncDailyReminder();
     } catch (error) {
       set({ error: getErrorMessage(error) });
       throw error;
@@ -367,6 +389,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     try {
       await deleteTransaction(id);
       await get().refreshAll();
+      void syncDailyReminder();
     } catch (error) {
       set({ error: getErrorMessage(error) });
       throw error;
@@ -377,7 +400,13 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await resetDatabase(true);
+      const todayMonth = toMonthStr();
+      set((state) => ({
+        resetVersion: state.resetVersion + 1,
+        selectedMonth: todayMonth,
+      }));
       await get().refreshAll();
+      void syncDailyReminder();
     } catch (error) {
       set({
         isLoading: false,
@@ -399,6 +428,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
       const categories = await getCategories(undefined, false, db);
       const useSubCategories = await getUseSubCategories(db);
       const themeMode = await getThemeMode(db);
+      const dailyReminder = await getDailyReminderSettings(db);
       const transactions = await getTransactionsByMonth(targetMonth, db);
 
       set({
@@ -410,6 +440,7 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
         categories,
         useSubCategories,
         themeMode,
+        dailyReminder,
         transactions,
         monthlySummary: calculateMonthlySummary(transactions),
         balanceSummary: calculateBalanceSummary(activeAccounts),

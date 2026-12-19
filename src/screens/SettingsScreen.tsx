@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -14,7 +15,9 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
 import {
+  Bell,
   ChevronRight,
+  Clock,
   Compass,
   Database,
   DownloadCloud,
@@ -35,6 +38,7 @@ import { BottomSheetModal } from '../components/BottomSheetModal';
 import { ImportResultModal } from '../components/ImportResultModal';
 import { NalraLogo } from '../components/NalraLogo';
 import { NalraRestoreModal } from '../components/NalraRestoreModal';
+import { ReminderTimeModal } from '../components/ReminderTimeModal';
 import { UpdateModal } from '../components/UpdateModal';
 import {
   exportDatabaseBackup,
@@ -45,8 +49,14 @@ import {
   type PreparedNalraBackup,
 } from '../database/backupService';
 import { importMmbakFile } from '../database/mmbakImporter';
+import { importMoneyPlusFile } from '../database/moneyPlusImporter';
 import { setDismissedUpdateVersion } from '../database/queries';
 import type { RootStackParamList } from '../navigation/types';
+import {
+  formatReminderTime,
+  requestReminderPermission,
+  syncDailyReminder,
+} from '../services/reminderService';
 import {
   checkForAppUpdate,
   type AppReleaseInfo,
@@ -82,6 +92,8 @@ export function SettingsScreen() {
   const transactions = useFinanceStore((s) => s.transactions);
   const themeMode = useFinanceStore((s) => s.themeMode);
   const setThemeMode = useFinanceStore((s) => s.setThemeMode);
+  const dailyReminder = useFinanceStore((s) => s.dailyReminder);
+  const setDailyReminder = useFinanceStore((s) => s.setDailyReminder);
   const refreshAll = useFinanceStore((s) => s.refreshAll);
   const resetAllData = useFinanceStore((s) => s.resetAllData);
 
@@ -91,6 +103,9 @@ export function SettingsScreen() {
   );
   const [nalraRestoreSummary, setNalraRestoreSummary] =
     useState<NalraRestoreSummary | null>(null);
+  const [importSourceLabel, setImportSourceLabel] = useState<string | undefined>(
+    undefined
+  );
   const [isResultOpen, setIsResultOpen] = useState(false);
   const [preparedBackup, setPreparedBackup] =
     useState<PreparedNalraBackup | null>(null);
@@ -100,6 +115,49 @@ export function SettingsScreen() {
   const [availableRelease, setAvailableRelease] =
     useState<AppReleaseInfo | null>(null);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
+
+  const handleToggleReminder = async (nextEnabled: boolean) => {
+    if (nextEnabled) {
+      try {
+        const granted = await requestReminderPermission();
+        if (!granted) {
+          showNalraDialog({
+            title: 'Izin Notifikasi Diperlukan',
+            message:
+              'Aktifkan izin notifikasi untuk Nalra di Pengaturan HP agar pengingat harian bisa muncul.',
+            tone: 'warning',
+          });
+          return;
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : 'Tidak dapat meminta izin notifikasi di perangkat ini. Pastikan memakai APK Nalra terbaru.';
+        showNalraDialog({
+          title: 'Notifikasi Tidak Tersedia',
+          message,
+          tone: 'warning',
+        });
+        return;
+      }
+    }
+
+    await setDailyReminder({
+      ...dailyReminder,
+      enabled: nextEnabled,
+    });
+  };
+
+  const handleSaveReminderTime = (hour: number, minute: number) => {
+    setIsReminderModalOpen(false);
+    void setDailyReminder({
+      ...dailyReminder,
+      hour,
+      minute,
+    });
+  };
 
   const isBusy = busyMessage !== null;
 
@@ -160,8 +218,10 @@ export function SettingsScreen() {
 
       const summary = await importMmbakFile(selectedAsset.uri);
       await refreshAll();
+      void syncDailyReminder();
 
       setNalraRestoreSummary(null);
+      setImportSourceLabel('Realbyte (.mmbak)');
       setImportSummary(summary);
       setIsResultOpen(true);
     } catch (error) {
@@ -169,6 +229,46 @@ export function SettingsScreen() {
         error instanceof Error
           ? error.message
           : 'Gagal mengimpor file backup Realbyte (.mmbak).';
+      showNalraDialog({ title: 'Impor Gagal', message, tone: 'danger' });
+    } finally {
+      setBusyMessage(null);
+    }
+  };
+
+  const handleImportMoneyPlus = async () => {
+    if (isBusy) {
+      return;
+    }
+
+    try {
+      const pickerResult = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: Platform.OS === 'ios',
+        multiple: false,
+      });
+
+      if (pickerResult.canceled || pickerResult.assets.length === 0) {
+        return;
+      }
+
+      const selectedAsset = pickerResult.assets[0];
+      setBusyMessage(
+        'Membaca dan memigrasi data dari file .MoneyPlusPack...'
+      );
+
+      const summary = await importMoneyPlusFile(selectedAsset.uri);
+      await refreshAll();
+      void syncDailyReminder();
+
+      setNalraRestoreSummary(null);
+      setImportSourceLabel('Money+ (.MoneyPlusPack)');
+      setImportSummary(summary);
+      setIsResultOpen(true);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gagal mengimpor file backup Money+ (.MoneyPlusPack).';
       showNalraDialog({ title: 'Impor Gagal', message, tone: 'danger' });
     } finally {
       setBusyMessage(null);
@@ -246,6 +346,7 @@ export function SettingsScreen() {
     try {
       const summary = await restoreNalraBackup(targetBackup, mode);
       await refreshAll();
+      void syncDailyReminder();
       setPreparedBackup(null);
       setImportSummary(null);
       setNalraRestoreSummary(summary);
@@ -446,6 +547,58 @@ export function SettingsScreen() {
             </View>
           </View>
 
+          <View style={[styles.reminderBlock, styles.rowBorder]}>
+            <View style={styles.reminderTopRow}>
+              <View style={styles.iconBadge}>
+                <Bell
+                  size={20}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+              </View>
+              <View style={styles.actionContent}>
+                <Text style={styles.actionTitle}>Pengingat Catat Harian</Text>
+                <Text style={styles.actionSubtitle}>
+                  {dailyReminder.enabled
+                    ? `Aktif • Ingatkan jam ${formatReminderTime(dailyReminder.hour, dailyReminder.minute)} jika belum mencatat hari ini.`
+                    : 'Mati • Nyalakan agar diingatkan mencatat keuangan tiap hari.'}
+                </Text>
+              </View>
+              <Switch
+                value={dailyReminder.enabled}
+                onValueChange={(val) => void handleToggleReminder(val)}
+                trackColor={{
+                  false: theme.border.default,
+                  true: theme.brand.primary,
+                }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <Pressable
+              onPress={() => setIsReminderModalOpen(true)}
+              style={({ pressed }) => [
+                styles.reminderTimeBtn,
+                pressed && styles.actionRowPressed,
+              ]}
+            >
+              <Clock
+                size={15}
+                color={theme.brand.tint}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+              <Text style={styles.reminderTimeLabel}>Jam Pengingat</Text>
+              <Text style={styles.reminderTimeValue}>
+                {formatReminderTime(dailyReminder.hour, dailyReminder.minute)}
+              </Text>
+              <ChevronRight
+                size={16}
+                color={theme.text.secondary}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </Pressable>
+          </View>
+
           <Pressable
             onPress={() => navigation.navigate('Categories')}
             disabled={isBusy}
@@ -633,6 +786,7 @@ export function SettingsScreen() {
             disabled={isBusy}
             style={({ pressed }) => [
               styles.actionRow,
+              styles.rowBorder,
               pressed && styles.actionRowPressed,
             ]}
           >
@@ -649,6 +803,36 @@ export function SettingsScreen() {
               </Text>
               <Text style={styles.actionSubtitle}>
                 Pindahkan aset, kategori, dan riwayat transaksi dari Realbyte Money Manager tanpa duplikasi.
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handleImportMoneyPlus()}
+            disabled={isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              <FileUp
+                size={20}
+                color={theme.brand.tint}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>
+                Impor dari Money+ (.MoneyPlusPack)
+              </Text>
+              <Text style={styles.actionSubtitle}>
+                Pindahkan aset, kategori, dan riwayat transaksi dari cadangan Money+ lengkap dengan rekonsiliasi saldo.
               </Text>
             </View>
             <ChevronRight
@@ -816,10 +1000,12 @@ export function SettingsScreen() {
         visible={isResultOpen}
         summary={importSummary}
         nalraSummary={nalraRestoreSummary}
+        importSourceLabel={importSourceLabel}
         onClose={() => {
           setIsResultOpen(false);
           setImportSummary(null);
           setNalraRestoreSummary(null);
+          setImportSourceLabel(undefined);
         }}
       />
 
@@ -831,6 +1017,14 @@ export function SettingsScreen() {
           setIsRestoreModalOpen(false);
           setPreparedBackup(null);
         }}
+      />
+
+      <ReminderTimeModal
+        visible={isReminderModalOpen}
+        hour={dailyReminder.hour}
+        minute={dailyReminder.minute}
+        onSave={handleSaveReminderTime}
+        onClose={() => setIsReminderModalOpen(false)}
       />
 
       <UpdateModal
@@ -1227,5 +1421,38 @@ const createStyles = (theme: ThemeColors) =>
       color: theme.text.secondary,
       textAlign: 'center',
       lineHeight: 18,
+    },
+    reminderBlock: {
+      padding: spacing.lg,
+      gap: spacing.sm + 2,
+    },
+    reminderTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    reminderTimeBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.input,
+      backgroundColor: theme.surface.subtle,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+    },
+    reminderTimeLabel: {
+      ...typography.bodyCaption,
+      fontSize: 13,
+      fontWeight: '500',
+      color: theme.text.secondary,
+      flex: 1,
+    },
+    reminderTimeValue: {
+      ...typography.bodyTitle,
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.brand.tint,
+      fontVariant: ['tabular-nums'],
     },
   });
