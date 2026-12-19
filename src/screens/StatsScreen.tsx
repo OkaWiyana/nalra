@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PieChart, type pieDataItem } from 'react-native-gifted-charts';
 import {
@@ -33,7 +33,7 @@ import type {
   CategoryType,
   StatsPeriod,
 } from '../types/finance';
-import { formatIDR } from '../utils/currency';
+import { formatIDR, roundCurrency } from '../utils/currency';
 import {
   getStatsPeriodRange,
   shiftStatsAnchorDate,
@@ -60,7 +60,10 @@ export function StatsScreen() {
   const navigation = useNavigation<NavigationProp>();
 
   const accounts = useFinanceStore((s) => s.accounts);
+  const categories = useFinanceStore((s) => s.categories);
   const transactions = useFinanceStore((s) => s.transactions);
+  const selectedMonth = useFinanceStore((s) => s.selectedMonth);
+  const resetVersion = useFinanceStore((s) => s.resetVersion);
 
   const [period, setPeriod] = useState<StatsPeriod>('monthly');
   const [anchorDateStr, setAnchorDateStr] = useState<string>(() =>
@@ -75,6 +78,47 @@ export function StatsScreen() {
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [focusTick, setFocusTick] = useState(0);
+
+  const prevSelectedMonthRef = useRef<string>(selectedMonth);
+  const prevResetVersionRef = useRef<number>(resetVersion);
+
+  // Sinkronkan filter lokal saat data di-reset agar tidak menyisakan ID aset atau pencarian lama
+  useEffect(() => {
+    if (prevResetVersionRef.current !== resetVersion) {
+      prevResetVersionRef.current = resetVersion;
+      setSelectedAccountId(null);
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setFocusedIndex(null);
+      setPeriod('monthly');
+      setAnchorDateStr(toDateStr(new Date()));
+    }
+  }, [resetVersion]);
+
+  // Sinkronkan bulan Statistik jika pengguna mengganti bulan aktif di layar Transaksi
+  useEffect(() => {
+    if (prevSelectedMonthRef.current !== selectedMonth) {
+      prevSelectedMonthRef.current = selectedMonth;
+      setAnchorDateStr(`${selectedMonth}-01`);
+    }
+  }, [selectedMonth]);
+
+  // Bersihkan filter aset jika aset tersebut sudah dihapus/diarsipkan atau setelah impor ulang
+  useEffect(() => {
+    if (
+      selectedAccountId !== null &&
+      !accounts.some((a) => a.id === selectedAccountId)
+    ) {
+      setSelectedAccountId(null);
+    }
+  }, [accounts, selectedAccountId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocusTick((prev) => prev + 1);
+    }, [])
+  );
 
   const trimmedQuery = searchQuery.trim();
 
@@ -109,7 +153,8 @@ export function StatsScreen() {
           setIsLoading(false);
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        console.error('[Nalra Stats] Gagal memuat statistik:', error);
         if (active) {
           setStats([]);
           setIsLoading(false);
@@ -126,10 +171,15 @@ export function StatsScreen() {
     selectedAccountId,
     trimmedQuery,
     transactions,
+    categories,
+    focusTick,
   ]);
 
   const totalAmount = useMemo(
-    () => stats.reduce((sum, item) => sum + item.totalAmount, 0),
+    () =>
+      roundCurrency(
+        stats.reduce((sum, item) => sum + roundCurrency(item.totalAmount), 0)
+      ),
     [stats]
   );
 

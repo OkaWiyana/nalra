@@ -12,6 +12,12 @@ export type StatsPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export interface DailyReminderSettings {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
+
 export interface AccountGroup {
   id: number;
   name: string;

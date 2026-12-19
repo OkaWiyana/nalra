@@ -13,6 +13,7 @@ import type {
   CategoryStatItem,
   CategoryType,
   CategoryUpdateInput,
+  DailyReminderSettings,
   DailyTransactionGroup,
   MonthlyBreakdownItem,
   MonthlySummary,
@@ -1225,4 +1226,69 @@ export async function setDismissedUpdateVersion(
   db?: SQLite.SQLiteDatabase
 ): Promise<void> {
   await setAppSetting(UPDATE_DISMISSED_VERSION_KEY, version.trim(), db);
+}
+
+const DAILY_REMINDER_KEY = 'daily_reminder_settings';
+
+export const DEFAULT_DAILY_REMINDER: DailyReminderSettings = {
+  enabled: false,
+  hour: 20,
+  minute: 0,
+};
+
+export async function getDailyReminderSettings(
+  db?: SQLite.SQLiteDatabase
+): Promise<DailyReminderSettings> {
+  const raw = await getAppSetting(DAILY_REMINDER_KEY, db);
+  if (!raw) {
+    return DEFAULT_DAILY_REMINDER;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<DailyReminderSettings>;
+    const hour =
+      typeof parsed.hour === 'number' &&
+      Number.isInteger(parsed.hour) &&
+      parsed.hour >= 0 &&
+      parsed.hour <= 23
+        ? parsed.hour
+        : DEFAULT_DAILY_REMINDER.hour;
+    const minute =
+      typeof parsed.minute === 'number' &&
+      Number.isInteger(parsed.minute) &&
+      parsed.minute >= 0 &&
+      parsed.minute <= 59
+        ? parsed.minute
+        : DEFAULT_DAILY_REMINDER.minute;
+    return {
+      enabled: Boolean(parsed.enabled),
+      hour,
+      minute,
+    };
+  } catch {
+    return DEFAULT_DAILY_REMINDER;
+  }
+}
+
+export async function setDailyReminderSettings(
+  settings: DailyReminderSettings,
+  db?: SQLite.SQLiteDatabase
+): Promise<void> {
+  const normalized: DailyReminderSettings = {
+    enabled: Boolean(settings.enabled),
+    hour: Math.min(23, Math.max(0, Math.round(settings.hour))),
+    minute: Math.min(59, Math.max(0, Math.round(settings.minute))),
+  };
+  await setAppSetting(DAILY_REMINDER_KEY, JSON.stringify(normalized), db);
+}
+
+export async function hasTransactionsOnDate(
+  dateStr: string,
+  db?: SQLite.SQLiteDatabase
+): Promise<boolean> {
+  const database = await resolveDb(db);
+  const row = await database.getFirstAsync<{ found: number }>(
+    'SELECT 1 AS found FROM transactions WHERE date_str = ? LIMIT 1;',
+    dateStr
+  );
+  return row !== null && row !== undefined;
 }
