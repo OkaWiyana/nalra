@@ -19,6 +19,7 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { TransactionFormScreen } from '../screens/TransactionFormScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
+import { WrappedScreen } from '../screens/WrappedScreen';
 import { layout, radius } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { MainTabParamList, RootStackParamList } from './types';
@@ -153,6 +154,14 @@ export function RootNavigator() {
       <Stack.Screen
         name="AccountGroups"
         component={AccountGroupsScreen}
+      />
+      <Stack.Screen
+        name="Wrapped"
+        component={WrappedScreen}
+        options={{
+          presentation: 'fullScreenModal',
+          animation: 'fade',
+        }}
       />
     </Stack.Navigator>
   );

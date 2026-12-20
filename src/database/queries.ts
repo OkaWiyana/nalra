@@ -22,9 +22,17 @@ import type {
   TransactionType,
   TransactionWithDetails,
   WeeklyBreakdownItem,
+  WrappedHighlightTx,
+  WrappedMonthlyPoint,
+  WrappedWeekdayStat,
+  YearlyWrappedStats,
 } from '../types/finance';
 import { roundCurrency } from '../utils/currency';
-import { combineDateStrAndTime } from '../utils/date';
+import {
+  combineDateStrAndTime,
+  INDONESIAN_DAYS,
+  parseDateStr,
+} from '../utils/date';
 import {
   deleteReceiptImage,
   parseReceiptUris,
@@ -1291,4 +1299,264 @@ export async function hasTransactionsOnDate(
     dateStr
   );
   return row !== null && row !== undefined;
+}
+
+export async function getAvailableTransactionYears(
+  db?: SQLite.SQLiteDatabase
+): Promise<number[]> {
+  const database = await resolveDb(db);
+  const rows = await database.getAllAsync<{ year_num: number }>(
+    `SELECT DISTINCT CAST(substr(date_str, 1, 4) AS INTEGER) AS year_num
+     FROM transactions
+     WHERE length(date_str) >= 4
+     ORDER BY year_num DESC;`
+  );
+  return rows
+    .map((r) => r.year_num)
+    .filter((y) => Number.isFinite(y) && y >= 2000 && y <= 2100);
+}
+
+function buildWrappedPersona(params: {
+  totalTransactions: number;
+  activeDays: number;
+  totalIncome: number;
+  totalExpense: number;
+  savingRate: number | null;
+}): { title: string; description: string; badge: string } {
+  const { totalTransactions, activeDays, totalIncome, totalExpense, savingRate } =
+    params;
+
+  if (totalTransactions === 0) {
+    return {
+      badge: 'Lembar Baru',
+      title: 'Awal Perjalanan',
+      description: 'Setiap rupiah yang mulai dicatat hari ini jadi kompas tenang di tahun berikutnya.',
+    };
+  }
+  if (savingRate !== null && savingRate >= 35) {
+    return {
+      badge: 'Surplus Kuat',
+      title: 'Penjaga Tabungan',
+      description:
+        'Kamu berhasil menahan lebih dari sepertiga pemasukanmu. Ritme keuanganmu tenang dan terjaga.',
+    };
+  }
+  if (activeDays >= 180) {
+    return {
+      badge: 'Paling Konsisten',
+      title: 'Pencatat Disiplin',
+      description:
+        'Ratusan hari tercatat rapi sepanjang tahun. Kesadaran penuh seperti ini kunci arus kas sehat.',
+    };
+  }
+  if (savingRate !== null && savingRate >= 10) {
+    return {
+      badge: 'Arus Sehat',
+      title: 'Penyeimbang Arus',
+      description:
+        'Pemasukan dan pengeluaran tetap seimbang dengan ruang bernapas di akhir tahun.',
+    };
+  }
+  if (totalExpense > totalIncome && totalIncome > 0) {
+    return {
+      badge: 'Tahun Berani',
+      title: 'Penikmat Momen',
+      description:
+        'Tahun ini banyak pengalaman dan kebutuhan besar yang dilalui. Tahun depan saatnya menata ritme baru.',
+    };
+  }
+  return {
+    badge: 'Langkah Nyata',
+    title: 'Penjelajah Rupiah',
+    description:
+      'Mencatat adalah langkah pertama memahami arah uang. Terus lanjutkan kebiasaan baik ini!',
+  };
+}
+
+export async function getYearlyWrappedStats(
+  year: number,
+  db?: SQLite.SQLiteDatabase
+): Promise<YearlyWrappedStats> {
+  const database = await resolveDb(db);
+  const yearPattern = `${year}-%`;
+  const startDate = `${year}-01-01`;
+  const endDate = `${year}-12-31`;
+
+  const [
+    totalsRow,
+    monthlyRows,
+    topCategories,
+    biggestRow,
+    expenseDatesRows,
+  ] = await Promise.all([
+    database.getFirstAsync<{
+      tx_count: number;
+      active_days: number;
+      total_income: number | null;
+      total_expense: number | null;
+    }>(
+      `SELECT
+         COUNT(*) AS tx_count,
+         COUNT(DISTINCT date_str) AS active_days,
+         SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS total_income,
+         SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS total_expense
+       FROM transactions
+       WHERE date_str LIKE ?;`,
+      yearPattern
+    ),
+    database.getAllAsync<{
+      month_str: string;
+      total_income: number;
+      total_expense: number;
+    }>(
+      `SELECT
+         substr(date_str, 1, 7) AS month_str,
+         SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS total_income,
+         SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS total_expense
+       FROM transactions
+       WHERE date_str LIKE ? AND type IN ('income', 'expense')
+       GROUP BY substr(date_str, 1, 7);`,
+      yearPattern
+    ),
+    getCategoryStatsByDateRange(startDate, endDate, 'expense', null, '', database),
+    database.getFirstAsync<{
+      title: string | null;
+      note: string | null;
+      category_name: string | null;
+      date_str: string;
+      amount: number;
+    }>(
+      `SELECT
+         t.title,
+         t.note,
+         c.name AS category_name,
+         t.date_str,
+         t.amount
+       FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       WHERE t.date_str LIKE ? AND t.type = 'expense'
+       ORDER BY t.amount DESC, t.timestamp DESC
+       LIMIT 1;`,
+      yearPattern
+    ),
+    database.getAllAsync<{ date_str: string; amount: number }>(
+      `SELECT date_str, amount
+       FROM transactions
+       WHERE date_str LIKE ? AND type = 'expense';`,
+      yearPattern
+    ),
+  ]);
+
+  const totalTransactions = totalsRow?.tx_count ?? 0;
+  const activeDays = totalsRow?.active_days ?? 0;
+  const totalIncome = roundCurrency(totalsRow?.total_income ?? 0);
+  const totalExpense = roundCurrency(totalsRow?.total_expense ?? 0);
+  const netCashflow = roundCurrency(totalIncome - totalExpense);
+  const savingRate =
+    totalIncome > 0 ? Math.round((netCashflow / totalIncome) * 100) : null;
+
+  const monthlyMap = new Map<string, { income: number; expense: number }>();
+  for (const row of monthlyRows) {
+    monthlyMap.set(row.month_str, {
+      income: roundCurrency(row.total_income ?? 0),
+      expense: roundCurrency(row.total_expense ?? 0),
+    });
+  }
+
+  const monthlyPoints: WrappedMonthlyPoint[] = [];
+  for (let monthIndex = 0; monthIndex < 12; monthIndex++) {
+    const monthStr = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    const entry = monthlyMap.get(monthStr);
+    monthlyPoints.push({
+      monthIndex,
+      monthStr,
+      totalIncome: entry?.income ?? 0,
+      totalExpense: entry?.expense ?? 0,
+    });
+  }
+
+  const activeExpenseMonths = monthlyPoints.filter((m) => m.totalExpense > 0);
+  let mostExpensiveMonth: WrappedMonthlyPoint | null = null;
+  let cheapestActiveMonth: WrappedMonthlyPoint | null = null;
+  for (const m of activeExpenseMonths) {
+    if (!mostExpensiveMonth || m.totalExpense > mostExpensiveMonth.totalExpense) {
+      mostExpensiveMonth = m;
+    }
+    if (!cheapestActiveMonth || m.totalExpense < cheapestActiveMonth.totalExpense) {
+      cheapestActiveMonth = m;
+    }
+  }
+  if (
+    mostExpensiveMonth &&
+    cheapestActiveMonth &&
+    mostExpensiveMonth.monthStr === cheapestActiveMonth.monthStr
+  ) {
+    cheapestActiveMonth = null;
+  }
+
+  const biggestExpense: WrappedHighlightTx | null = biggestRow
+    ? {
+        title:
+          biggestRow.title?.trim() ||
+          biggestRow.note?.trim() ||
+          biggestRow.category_name?.trim() ||
+          'Pengeluaran',
+        categoryName: biggestRow.category_name?.trim() || null,
+        dateStr: biggestRow.date_str,
+        amount: roundCurrency(biggestRow.amount),
+      }
+    : null;
+
+  const weekdayBuckets = Array.from({ length: 7 }, (_, dayIndex) => ({
+    dayIndex,
+    dayName: INDONESIAN_DAYS[dayIndex] ?? '',
+    txCount: 0,
+    totalExpense: 0,
+  }));
+  for (const row of expenseDatesRows) {
+    const dayIdx = parseDateStr(row.date_str).getDay();
+    const bucket = weekdayBuckets[dayIdx];
+    if (bucket) {
+      bucket.txCount += 1;
+      bucket.totalExpense = roundCurrency(
+        bucket.totalExpense + roundCurrency(row.amount)
+      );
+    }
+  }
+  const busiestWeekday: WrappedWeekdayStat | null =
+    expenseDatesRows.length > 0
+      ? weekdayBuckets.reduce((best, cur) =>
+          cur.txCount > best.txCount ||
+          (cur.txCount === best.txCount && cur.totalExpense > best.totalExpense)
+            ? cur
+            : best
+        )
+      : null;
+
+  const persona = buildWrappedPersona({
+    totalTransactions,
+    activeDays,
+    totalIncome,
+    totalExpense,
+    savingRate,
+  });
+
+  return {
+    year,
+    totalTransactions,
+    activeDays,
+    totalIncome,
+    totalExpense,
+    netCashflow,
+    savingRate,
+    topExpenseCategories: topCategories.slice(0, 3),
+    monthlyPoints,
+    mostExpensiveMonth,
+    cheapestActiveMonth,
+    biggestExpense,
+    busiestWeekday,
+    personaTitle: persona.title,
+    personaDescription: persona.description,
+    personaBadge: persona.badge,
+  };
 }

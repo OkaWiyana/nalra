@@ -1,6 +1,6 @@
 {
   "name": "nalra",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "main": "index.ts",
   "dependencies": {
     "@react-navigation/bottom-tabs": "^7.22.1",
@@ -26,6 +26,7 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
+    "react-native-view-shot": "6.1.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
