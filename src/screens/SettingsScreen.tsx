@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
 import {
   Bell,
+  CalendarRange,
   ChevronRight,
   Clock,
   Compass,
@@ -633,6 +634,7 @@ export function SettingsScreen() {
             disabled={isBusy}
             style={({ pressed }) => [
               styles.actionRow,
+              styles.rowBorder,
               pressed && styles.actionRowPressed,
             ]}
           >
@@ -647,6 +649,34 @@ export function SettingsScreen() {
               <Text style={styles.actionTitle}>Kelola Jenis Aset</Text>
               <Text style={styles.actionSubtitle}>
                 Tambah atau ubah pengelompokan dompet seperti Tunai, Bank, E-Wallet, Tabungan, atau Utang.
+              </Text>
+            </View>
+            <ChevronRight
+              size={18}
+              color={theme.text.secondary}
+              strokeWidth={layout.iconStrokeWidth}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => navigation.navigate('Wrapped')}
+            disabled={isBusy}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && styles.actionRowPressed,
+            ]}
+          >
+            <View style={styles.iconBadge}>
+              <CalendarRange
+                size={20}
+                color={theme.brand.accent}
+                strokeWidth={layout.iconStrokeWidth}
+              />
+            </View>
+            <View style={styles.actionContent}>
+              <Text style={styles.actionTitle}>Nalra Wrapped (Kilas Balik)</Text>
+              <Text style={styles.actionSubtitle}>
+                Putar ulang ringkasan tahunan keuanganmu lengkap dengan kartu siap bagikan.
               </Text>
             </View>
             <ChevronRight

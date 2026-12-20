@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image as ImageIcon } from 'lucide-react-native';
+import { ArrowRight, Image as ImageIcon } from 'lucide-react-native';
 import { radius, spacing, typography, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import type { TransactionWithDetails } from '../types/finance';
@@ -72,7 +72,7 @@ export function TransactionItem({
 
   const subtitle =
     transaction.type === 'transfer'
-      ? `${transaction.account_name} → ${transaction.to_account_name ?? '-'}`
+      ? null
       : `${categoryLabel} • ${transaction.account_name}`;
 
   const iconName =
@@ -114,9 +114,25 @@ export function TransactionItem({
             </View>
           ) : null}
         </View>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {subtitle}
-        </Text>
+        {transaction.type === 'transfer' ? (
+          <View style={styles.transferSubtitleRow}>
+            <Text style={styles.transferAccountText} numberOfLines={1}>
+              {transaction.account_name}
+            </Text>
+            <ArrowRight
+              size={12}
+              color={theme.text.secondary}
+              strokeWidth={2.2}
+            />
+            <Text style={styles.transferAccountText} numberOfLines={1}>
+              {transaction.to_account_name ?? '-'}
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        )}
       </View>
 
       <View style={styles.rightColumn}>
@@ -193,6 +209,17 @@ const createStyles = (theme: ThemeColors) =>
       ...typography.bodyCaption,
       color: theme.text.secondary,
       marginTop: 2,
+    },
+    transferSubtitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 2,
+    },
+    transferAccountText: {
+      ...typography.bodyCaption,
+      color: theme.text.secondary,
+      flexShrink: 1,
     },
     rightColumn: {
       alignItems: 'flex-end',

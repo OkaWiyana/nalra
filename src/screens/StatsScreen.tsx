@@ -17,6 +17,7 @@ import { PieChart, type pieDataItem } from 'react-native-gifted-charts';
 import {
   ChevronLeft,
   ChevronRight,
+  CalendarRange,
   Flame,
   PieChart as PieChartIcon,
   Search,
@@ -232,6 +233,33 @@ export function StatsScreen() {
 
   const renderChartHeader = () => (
     <View>
+      <Pressable
+        onPress={() =>
+          navigation.navigate('Wrapped', {
+            initialYear:
+              Number.parseInt(anchorDateStr.slice(0, 4), 10) ||
+              new Date().getFullYear(),
+          })
+        }
+        style={({ pressed }) => [
+          styles.wrappedBanner,
+          pressed && styles.wrappedBannerPressed,
+        ]}
+      >
+        <View style={styles.wrappedIconWrap}>
+          <CalendarRange size={18} color="#EAB475" strokeWidth={2.2} />
+        </View>
+        <View style={styles.wrappedContent}>
+          <Text style={styles.wrappedTitle}>
+            Nalra Wrapped {anchorDateStr.slice(0, 4)}
+          </Text>
+          <Text style={styles.wrappedSubtitle}>
+            Ringkasan arus kas &amp; kebiasaan selama setahun
+          </Text>
+        </View>
+        <ChevronRight size={18} color="#EAB475" strokeWidth={2.2} />
+      </Pressable>
+
       {accounts.length > 0 ? (
         <ScrollView
           horizontal
@@ -1076,5 +1104,41 @@ const createStyles = (theme: ThemeColors) =>
       lineHeight: 19,
       color: theme.text.secondary,
       textAlign: 'center',
+    },
+    wrappedBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: '#1E352C',
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: 'rgba(234, 180, 117, 0.35)',
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.md,
+    },
+    wrappedBannerPressed: {
+      opacity: 0.88,
+    },
+    wrappedIconWrap: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: 'rgba(234, 180, 117, 0.16)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    wrappedContent: {
+      flex: 1,
+    },
+    wrappedTitle: {
+      ...typography.bodyTitle,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    wrappedSubtitle: {
+      ...typography.bodyCaption,
+      color: 'rgba(248, 245, 238, 0.78)',
+      marginTop: 2,
     },
   });

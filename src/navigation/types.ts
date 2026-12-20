@@ -40,4 +40,9 @@ export type RootStackParamList = {
   };
   Categories: undefined;
   AccountGroups: undefined;
+  Wrapped:
+    | {
+        initialYear?: number;
+      }
+    | undefined;
 };

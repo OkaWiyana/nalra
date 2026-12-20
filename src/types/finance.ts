@@ -18,6 +18,46 @@ export interface DailyReminderSettings {
   minute: number;
 }
 
+export interface WrappedMonthlyPoint {
+  monthIndex: number;
+  monthStr: string;
+  totalIncome: number;
+  totalExpense: number;
+}
+
+export interface WrappedHighlightTx {
+  title: string;
+  categoryName: string | null;
+  dateStr: string;
+  amount: number;
+}
+
+export interface WrappedWeekdayStat {
+  dayIndex: number;
+  dayName: string;
+  txCount: number;
+  totalExpense: number;
+}
+
+export interface YearlyWrappedStats {
+  year: number;
+  totalTransactions: number;
+  activeDays: number;
+  totalIncome: number;
+  totalExpense: number;
+  netCashflow: number;
+  savingRate: number | null;
+  topExpenseCategories: CategoryStatItem[];
+  monthlyPoints: WrappedMonthlyPoint[];
+  mostExpensiveMonth: WrappedMonthlyPoint | null;
+  cheapestActiveMonth: WrappedMonthlyPoint | null;
+  biggestExpense: WrappedHighlightTx | null;
+  busiestWeekday: WrappedWeekdayStat | null;
+  personaTitle: string;
+  personaDescription: string;
+  personaBadge: string;
+}
+
 export interface AccountGroup {
   id: number;
   name: string;
