@@ -39,6 +39,7 @@ import {
   getTransactionTextSuggestions,
   type TransactionTextSuggestions,
 } from '../database/queries';
+import { useKeyboardOffset } from '../hooks/useKeyboardOffset';
 import type { RootStackParamList } from '../navigation/types';
 import { showNalraDialog } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
@@ -99,6 +100,7 @@ export function TransactionFormScreen() {
   );
   const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(true);
   const [dateStr, setDateStr] = useState<string>(
     editingTx?.date_str ?? route.params?.initialDateStr ?? toDateStr(new Date())
   );
@@ -604,8 +606,13 @@ export function TransactionFormScreen() {
       </View>
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[
+          styles.flex,
+          Platform.OS === 'android' &&
+            keyboardOffset > 0 && { paddingBottom: keyboardOffset },
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        onLayout={onContainerLayout}
       >
         <ScrollView
           style={styles.flex}
