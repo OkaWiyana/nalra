@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { radius, spacing, type ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useKeyboardOffset } from '../hooks/useKeyboardOffset';
 
 interface BottomSheetModalProps {
   visible: boolean;
@@ -37,6 +38,8 @@ export function BottomSheetModal({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: windowHeight } = useWindowDimensions();
   const slideDistance = Math.min(Math.max(Math.round(windowHeight * 0.55), 320), 560);
+  const { keyboardOffset, containerHeight, onContainerLayout } =
+    useKeyboardOffset(keyboardAvoiding && visible);
 
   const [rendered, setRendered] = useState(visible);
   const visibleRef = useRef(visible);
@@ -108,13 +111,18 @@ export function BottomSheetModal({
     outputRange: [0, backdropOpacity],
   });
 
+  const effectiveMaxHeight: DimensionValue =
+    keyboardAvoiding && keyboardOffset > 0
+      ? Math.max(220, (containerHeight || windowHeight) - keyboardOffset - 36)
+      : maxHeight;
+
   const sheetBody = (
     <>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <Animated.View
         style={[
           styles.sheet,
-          { maxHeight, transform: [{ translateY }] },
+          { maxHeight: effectiveMaxHeight, transform: [{ translateY }] },
         ]}
       >
         {children}
@@ -130,7 +138,7 @@ export function BottomSheetModal({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
+      <View style={styles.root} onLayout={onContainerLayout}>
         <Animated.View
           pointerEvents="none"
           style={[
@@ -141,12 +149,23 @@ export function BottomSheetModal({
         />
 
         {keyboardAvoiding ? (
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.container}
-          >
-            {sheetBody}
-          </KeyboardAvoidingView>
+          Platform.OS === 'ios' ? (
+            <KeyboardAvoidingView
+              behavior="padding"
+              style={styles.container}
+            >
+              {sheetBody}
+            </KeyboardAvoidingView>
+          ) : (
+            <View
+              style={[
+                styles.container,
+                keyboardOffset > 0 && { paddingBottom: keyboardOffset },
+              ]}
+            >
+              {sheetBody}
+            </View>
+          )
         ) : (
           <View style={styles.container}>{sheetBody}</View>
         )}
