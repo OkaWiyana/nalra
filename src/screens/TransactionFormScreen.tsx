@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,6 +19,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import {
   ArrowLeft,
+  Calculator,
   Calendar,
   Camera,
   Check,
@@ -32,6 +34,7 @@ import {
 } from 'lucide-react-native';
 import { AccountFormModal } from '../components/AccountFormModal';
 import { BottomSheetModal } from '../components/BottomSheetModal';
+import { CalculatorSheetModal } from '../components/CalculatorSheetModal';
 import { CategoryFormModal } from '../components/CategoryFormModal';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { DatePickerModal } from '../components/DatePickerModal';
@@ -98,6 +101,7 @@ export function TransactionFormScreen() {
   const [centText, setCentText] = useState<string>(() =>
     editingTx ? splitCurrencyAmount(editingTx.amount).centText : '00'
   );
+  const [isCalcOpen, setIsCalcOpen] = useState(false);
   const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { keyboardOffset, onContainerLayout } = useKeyboardOffset(true);
@@ -647,7 +651,29 @@ export function TransactionFormScreen() {
 
           {/* Input Nominal Besar */}
           <View style={styles.amountCard}>
-            <Text style={styles.fieldLabel}>Nominal (Rupiah)</Text>
+            <View style={styles.amountHeaderRow}>
+              <Text style={styles.fieldLabel}>Nominal (Rupiah)</Text>
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setIsCalcOpen(true);
+                }}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.calcTriggerBtn,
+                  pressed && styles.calcTriggerPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Buka kalkulator cepat"
+              >
+                <Calculator
+                  size={15}
+                  color={theme.brand.tint}
+                  strokeWidth={layout.iconStrokeWidth}
+                />
+                <Text style={styles.calcTriggerText}>Hitung</Text>
+              </Pressable>
+            </View>
             <Pressable
               onPress={() => intInputRef.current?.focus()}
               style={styles.amountInputRow}
@@ -1453,6 +1479,18 @@ export function TransactionFormScreen() {
             </ScrollView>
       </BottomSheetModal>
 
+      <CalculatorSheetModal
+        visible={isCalcOpen}
+        initialAmount={parseSplitCurrencyInput(amountText, centText)}
+        accentColor={accentColor}
+        onApply={(amount) => {
+          const split = splitCurrencyAmount(amount);
+          setAmountText(split.intText);
+          setCentText(split.centText);
+        }}
+        onClose={() => setIsCalcOpen(false)}
+      />
+
       <Modal
         visible={activePreviewItem !== null}
         transparent
@@ -1610,6 +1648,32 @@ const createStyles = (theme: ThemeColors) =>
       borderColor: theme.border.default,
       padding: spacing.lg,
       marginBottom: spacing.lg,
+    },
+    amountHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.xs,
+    },
+    calcTriggerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: theme.brand.softBg,
+      borderWidth: 1,
+      borderColor: theme.brand.softBorder,
+      borderRadius: radius.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    calcTriggerPressed: {
+      opacity: 0.72,
+    },
+    calcTriggerText: {
+      ...typography.bodyCaption,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: theme.brand.tint,
     },
     amountInputRow: {
       flexDirection: 'row',

@@ -173,7 +173,7 @@ export function YearlySummaryView({
       <View style={styles.headerBlock}>
         <View style={styles.closingCard}>
           <View style={styles.closingTop}>
-            <View>
+            <View style={styles.closingHeaderInfo}>
               <Text style={styles.closingTitle}>Rekap Tutup Buku {year}</Text>
               <Text style={styles.closingSubtitle}>
                 Rumus: Total Uang Masuk − Total Uang Keluar
@@ -494,7 +494,11 @@ const createStyles = (theme: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'flex-start',
       justifyContent: 'space-between',
+      gap: spacing.sm,
       marginBottom: spacing.md,
+    },
+    closingHeaderInfo: {
+      flex: 1,
     },
     closingTitle: {
       ...typography.screenTitle,
@@ -513,6 +517,7 @@ const createStyles = (theme: ThemeColors) =>
       borderRadius: radius.pill,
       paddingHorizontal: spacing.sm + 2,
       paddingVertical: 4,
+      flexShrink: 0,
     },
     statusSurplus: {
       backgroundColor: theme.semantic.incomeBg,
