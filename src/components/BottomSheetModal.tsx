@@ -38,7 +38,7 @@ export function BottomSheetModal({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: windowHeight } = useWindowDimensions();
   const slideDistance = Math.min(Math.max(Math.round(windowHeight * 0.55), 320), 560);
-  const { keyboardOffset, containerHeight, onContainerLayout } =
+  const { keyboardOffset, containerHeight, containerRef, onContainerLayout } =
     useKeyboardOffset(keyboardAvoiding && visible);
 
   const [rendered, setRendered] = useState(visible);
@@ -138,7 +138,12 @@ export function BottomSheetModal({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.root} onLayout={onContainerLayout}>
+      <View
+        ref={containerRef}
+        collapsable={false}
+        style={styles.root}
+        onLayout={onContainerLayout}
+      >
         <Animated.View
           pointerEvents="none"
           style={[

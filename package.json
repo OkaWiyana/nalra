@@ -1,6 +1,6 @@
 {
   "name": "nalra",
-  "version": "1.8.1",
+  "version": "1.8.5",
   "main": "index.ts",
   "dependencies": {
     "@react-navigation/bottom-tabs": "^7.22.1",

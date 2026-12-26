@@ -38,6 +38,7 @@ import { CalculatorSheetModal } from '../components/CalculatorSheetModal';
 import { CategoryFormModal } from '../components/CategoryFormModal';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { DatePickerModal } from '../components/DatePickerModal';
+import { FormErrorBanner } from '../components/FormErrorBanner';
 import {
   getTransactionTextSuggestions,
   type TransactionTextSuggestions,
@@ -102,9 +103,19 @@ export function TransactionFormScreen() {
     editingTx ? splitCurrencyAmount(editingTx.amount).centText : '00'
   );
   const [isCalcOpen, setIsCalcOpen] = useState(false);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(true);
+  const fieldYRef = useRef({
+    amount: 0,
+    account: 0,
+    toAccount: 0,
+    category: 0,
+  });
+  const [errorField, setErrorField] = useState<
+    'amount' | 'account' | 'toAccount' | 'category' | null
+  >(null);
+  const { keyboardOffset, containerRef, onContainerLayout } = useKeyboardOffset(true);
   const [dateStr, setDateStr] = useState<string>(
     editingTx?.date_str ?? route.params?.initialDateStr ?? toDateStr(new Date())
   );
@@ -287,9 +298,15 @@ export function TransactionFormScreen() {
   const pickerSubCategories =
     pickerParentId !== null ? (subCategoriesByParent.get(pickerParentId) ?? []) : [];
 
+  const clearValidationError = () => {
+    if (errorMsg) setErrorMsg(null);
+    if (errorField) setErrorField(null);
+  };
+
   const handleTypeChange = (nextType: TransactionType) => {
     setTxType(nextType);
     setErrorMsg(null);
+    setErrorField(null);
 
     if (nextType === 'transfer') {
       if (toAccountId === 0 && accounts.length > 1) {
@@ -310,6 +327,7 @@ export function TransactionFormScreen() {
   };
 
   const handleAmountChange = (raw: string) => {
+    clearValidationError();
     if (raw.includes(',')) {
       const [intPart] = raw.split(',');
       setAmountText(formatIntegerCurrencyInput(intPart ?? ''));
@@ -432,14 +450,27 @@ export function TransactionFormScreen() {
     }
   };
 
+  const scrollToField = (field: 'amount' | 'account' | 'toAccount' | 'category') => {
+    const targetY = Math.max(0, fieldYRef.current[field] - 16);
+    scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+  };
+
   const handleSave = async () => {
     const numericAmount = parseSplitCurrencyInput(amountText, centText);
     if (numericAmount <= 0) {
+      setErrorField('amount');
       setErrorMsg('Masukkan nominal transaksi lebih dari Rp 0.');
+      scrollToField('amount');
+      setTimeout(() => {
+        intInputRef.current?.focus();
+      }, 80);
       return;
     }
     if (!accountId) {
+      Keyboard.dismiss();
+      setErrorField('account');
       setErrorMsg('Pilih atau buat minimal satu aset terlebih dahulu.');
+      scrollToField('account');
       return;
     }
     if (
@@ -448,22 +479,32 @@ export function TransactionFormScreen() {
       !isEditing &&
       mainCategories.length > 0
     ) {
+      Keyboard.dismiss();
+      setErrorField('category');
       setErrorMsg('Pilih kategori terlebih dahulu.');
+      scrollToField('category');
       return;
     }
     if (txType === 'transfer') {
       if (!toAccountId) {
+        Keyboard.dismiss();
+        setErrorField('toAccount');
         setErrorMsg('Pilih aset tujuan untuk pindah saldo.');
+        scrollToField('toAccount');
         return;
       }
       if (toAccountId === accountId) {
+        Keyboard.dismiss();
+        setErrorField('toAccount');
         setErrorMsg('Aset asal dan aset tujuan harus berbeda.');
+        scrollToField('toAccount');
         return;
       }
     }
 
     setIsSubmitting(true);
     setErrorMsg(null);
+    setErrorField(null);
     try {
       const timestamp = combineDateStrAndTime(dateStr, editingTx?.timestamp);
       const payload = {
@@ -571,6 +612,12 @@ export function TransactionFormScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <View
+        ref={containerRef}
+        collapsable={false}
+        style={styles.flex}
+        onLayout={onContainerLayout}
+      >
       <View style={styles.header}>
         <Pressable
           onPress={() => navigation.goBack()}
@@ -616,9 +663,9 @@ export function TransactionFormScreen() {
             keyboardOffset > 0 && { paddingBottom: keyboardOffset },
         ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        onLayout={onContainerLayout}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={styles.flex}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
@@ -650,7 +697,15 @@ export function TransactionFormScreen() {
           </View>
 
           {/* Input Nominal Besar */}
-          <View style={styles.amountCard}>
+          <View
+            onLayout={(e) => {
+              fieldYRef.current.amount = e.nativeEvent.layout.y;
+            }}
+            style={[
+              styles.amountCard,
+              errorField === 'amount' && styles.cardErrorBorder,
+            ]}
+          >
             <View style={styles.amountHeaderRow}>
               <Text style={styles.fieldLabel}>Nominal (Rupiah)</Text>
               <Pressable
@@ -745,7 +800,12 @@ export function TransactionFormScreen() {
           </View>
 
           {/* Pemilih Aset (Selector Card Ringkas -> Bottom Sheet) */}
-          <View style={styles.sectionBlock}>
+          <View
+            onLayout={(e) => {
+              fieldYRef.current.account = e.nativeEvent.layout.y;
+            }}
+            style={styles.sectionBlock}
+          >
             <Text style={styles.fieldLabel}>
               {txType === 'transfer' ? 'Dari Aset' : 'Sumber Dana (Aset)'}
             </Text>
@@ -761,9 +821,13 @@ export function TransactionFormScreen() {
               </Pressable>
             ) : (
               <Pressable
-                onPress={() => setAssetPickerTarget('source')}
+                onPress={() => {
+                  clearValidationError();
+                  setAssetPickerTarget('source');
+                }}
                 style={({ pressed }) => [
                   styles.selectorCard,
+                  errorField === 'account' && styles.cardErrorBorder,
                   pressed && styles.dateButtonPressed,
                 ]}
               >
@@ -797,7 +861,12 @@ export function TransactionFormScreen() {
 
           {/* Pemilih Aset Tujuan untuk Pindah Saldo */}
           {txType === 'transfer' ? (
-            <View style={styles.sectionBlock}>
+            <View
+              onLayout={(e) => {
+                fieldYRef.current.toAccount = e.nativeEvent.layout.y;
+              }}
+              style={styles.sectionBlock}
+            >
               <Text style={styles.fieldLabel}>Ke Aset Tujuan</Text>
 
               {accounts.length < 2 ? (
@@ -811,9 +880,13 @@ export function TransactionFormScreen() {
                 </Pressable>
               ) : (
                 <Pressable
-                  onPress={() => setAssetPickerTarget('dest')}
+                  onPress={() => {
+                    clearValidationError();
+                    setAssetPickerTarget('dest');
+                  }}
                   style={({ pressed }) => [
                     styles.selectorCard,
+                    errorField === 'toAccount' && styles.cardErrorBorder,
                     pressed && styles.dateButtonPressed,
                   ]}
                 >
@@ -848,18 +921,25 @@ export function TransactionFormScreen() {
 
           {/* Pemilih Kategori (Selector Card Ringkas -> Bottom Sheet) */}
           {txType !== 'transfer' ? (
-            <View style={styles.sectionBlock}>
+            <View
+              onLayout={(e) => {
+                fieldYRef.current.category = e.nativeEvent.layout.y;
+              }}
+              style={styles.sectionBlock}
+            >
               <Text style={styles.fieldLabel}>
                 Kategori {txType === 'income' ? 'Pemasukan' : 'Pengeluaran'}
               </Text>
 
               <Pressable
                 onPress={() => {
+                  clearValidationError();
                   setPickerParentId(null);
                   setIsCategoryPickerOpen(true);
                 }}
                 style={({ pressed }) => [
                   styles.selectorCard,
+                  errorField === 'category' && styles.cardErrorBorder,
                   pressed && styles.dateButtonPressed,
                 ]}
               >
@@ -1111,10 +1191,10 @@ export function TransactionFormScreen() {
             </View>
           ) : null}
 
-          {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
         </ScrollView>
 
         <View style={styles.footer}>
+          <FormErrorBanner message={errorMsg} />
           <Pressable
             onPress={() => void handleSave()}
             disabled={isSubmitting}
@@ -1134,6 +1214,7 @@ export function TransactionFormScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      </View>
 
       <DatePickerModal
         visible={isDateModalOpen}
@@ -1221,6 +1302,7 @@ export function TransactionFormScreen() {
                             } else {
                               setAccountId(acc.id);
                             }
+                            clearValidationError();
                             setAssetPickerTarget(null);
                           }}
                           style={({ pressed }) => [
@@ -1343,6 +1425,7 @@ export function TransactionFormScreen() {
                   <Pressable
                     onPress={() => {
                       setSelectedCategoryId(pickerParentCategory.id);
+                      clearValidationError();
                       setPickerParentId(null);
                       setIsCategoryPickerOpen(false);
                     }}
@@ -1378,6 +1461,7 @@ export function TransactionFormScreen() {
                         key={sub.id}
                         onPress={() => {
                           setSelectedCategoryId(sub.id);
+                          clearValidationError();
                           setPickerParentId(null);
                           setIsCategoryPickerOpen(false);
                         }}
@@ -1434,6 +1518,7 @@ export function TransactionFormScreen() {
                             return;
                           }
                           setSelectedCategoryId(cat.id);
+                          clearValidationError();
                           setIsCategoryPickerOpen(false);
                         }}
                         style={[
@@ -1484,6 +1569,7 @@ export function TransactionFormScreen() {
         initialAmount={parseSplitCurrencyInput(amountText, centText)}
         accentColor={accentColor}
         onApply={(amount) => {
+          clearValidationError();
           const split = splitCurrencyAmount(amount);
           setAmountText(split.intText);
           setCentText(split.centText);
@@ -2158,6 +2244,10 @@ const createStyles = (theme: ThemeColors) =>
     },
     mindfulChipTextActive: {
       color: theme.text.onPrimary,
+    },
+    cardErrorBorder: {
+      borderColor: theme.semantic.expense,
+      borderWidth: 1.5,
     },
     errorText: {
       ...typography.bodyCaption,

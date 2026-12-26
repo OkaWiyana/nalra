@@ -22,6 +22,7 @@ import {
   splitCurrencyAmount,
 } from '../utils/currency';
 import { NalraInlineDialog } from './NalraDialogModal';
+import { FormErrorBanner } from './FormErrorBanner';
 
 interface AccountFormModalProps {
   visible: boolean;
@@ -68,6 +69,10 @@ export function AccountFormModal({
     null
   );
 
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const nameFieldYRef = useRef(0);
+  const [nameError, setNameError] = useState(false);
   const intInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const centInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
@@ -77,6 +82,7 @@ export function AccountFormModal({
     }
 
     setErrorMsg(null);
+    setNameError(false);
     setIsAddingGroup(false);
     setNewGroupName('');
     setNewGroupType('asset');
@@ -114,6 +120,7 @@ export function AccountFormModal({
     }
     setIsSavingGroup(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       const newGroupId = await addAccountGroup({
         name: trimmed,
@@ -159,18 +166,28 @@ export function AccountFormModal({
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
+      setNameError(true);
       setErrorMsg('Nama aset wajib diisi.');
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, nameFieldYRef.current - 12),
+        animated: true,
+      });
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 80);
       return;
     }
 
     const groupId = selectedGroupId || accountGroups[0]?.id;
     if (!groupId) {
-      setErrorMsg('Jenis aset belum tersedia.');
+      setErrorMsg('Pilih atau buat jenis aset terlebih dahulu.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
 
     setIsSaving(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       const magnitude = parseSplitCurrencyInput(balanceText, centText);
       const signedBalance = isNegative && magnitude > 0 ? -magnitude : magnitude;
@@ -329,6 +346,7 @@ export function AccountFormModal({
           </View>
 
           <ScrollView
+            ref={scrollViewRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
@@ -430,13 +448,27 @@ export function AccountFormModal({
               })}
             </ScrollView>
 
-            <Text style={styles.label}>Nama Aset</Text>
+            <Text
+              onLayout={(e) => {
+                nameFieldYRef.current = e.nativeEvent.layout.y;
+              }}
+              style={styles.label}
+            >
+              Nama Aset
+            </Text>
             <TextInput
+              ref={nameInputRef}
               value={name}
-              onChangeText={setName}
+              onChangeText={(text) => {
+                setName(text);
+                if (nameError) {
+                  setNameError(false);
+                  setErrorMsg(null);
+                }
+              }}
               placeholder="Contoh: Uang Tunai, BCA, GoPay, Bibit"
               placeholderTextColor={theme.text.secondary}
-              style={styles.input}
+              style={[styles.input, nameError && styles.inputError]}
               autoFocus={!isEditing}
             />
 
@@ -525,26 +557,6 @@ export function AccountFormModal({
               style={styles.input}
             />
 
-            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-
-            <Pressable
-              onPress={() => void handleSave()}
-              disabled={isSaving}
-              style={({ pressed }) => [
-                styles.saveButton,
-                pressed && styles.saveButtonPressed,
-                isSaving && styles.saveButtonDisabled,
-              ]}
-            >
-              {isSaving ? (
-                <ActivityIndicator color={theme.text.onPrimary} />
-              ) : (
-                <Text style={styles.saveButtonText}>
-                  {isEditing ? 'Simpan Perubahan' : 'Simpan Aset'}
-                </Text>
-              )}
-            </Pressable>
-
             {isEditing ? (
               <View style={styles.secondaryActionsRow}>
                 <Pressable
@@ -597,6 +609,27 @@ export function AccountFormModal({
               </View>
             ) : null}
           </ScrollView>
+
+          <View style={styles.sheetFooter}>
+            <FormErrorBanner message={errorMsg} />
+            <Pressable
+              onPress={() => void handleSave()}
+              disabled={isSaving}
+              style={({ pressed }) => [
+                styles.saveButton,
+                pressed && styles.saveButtonPressed,
+                isSaving && styles.saveButtonDisabled,
+              ]}
+            >
+              {isSaving ? (
+                <ActivityIndicator color={theme.text.onPrimary} />
+              ) : (
+                <Text style={styles.saveButtonText}>
+                  {isEditing ? 'Simpan Perubahan' : 'Simpan Aset'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
     </BottomSheetModal>
   );
 }
@@ -814,7 +847,16 @@ const createStyles = (theme: ThemeColors) =>
       paddingVertical: spacing.md + 2,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: spacing.xl,
+      marginTop: spacing.xs,
+    },
+    inputError: {
+      borderColor: theme.semantic.expense,
+      borderWidth: 1.5,
+    },
+    sheetFooter: {
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border.default,
     },
     saveButtonPressed: {
       backgroundColor: theme.brand.primaryDark,
