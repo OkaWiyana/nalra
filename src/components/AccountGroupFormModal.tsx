@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +15,7 @@ import { layout, radius, spacing, typography, type ThemeColors } from '../theme/
 import { useTheme } from '../theme/useTheme';
 import type { AccountGroup, AccountGroupType } from '../types/finance';
 import { BottomSheetModal } from './BottomSheetModal';
+import { FormErrorBanner } from './FormErrorBanner';
 import { NalraInlineDialog } from './NalraDialogModal';
 
 interface AccountGroupFormModalProps {
@@ -39,6 +40,8 @@ export function AccountGroupFormModal({
 
   const isEditing = Boolean(group);
 
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [nameError, setNameError] = useState(false);
   const [name, setName] = useState('');
   const [groupType, setGroupType] = useState<AccountGroupType>('asset');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -52,6 +55,7 @@ export function AccountGroupFormModal({
       return;
     }
     setErrorMsg(null);
+    setNameError(false);
     if (group) {
       setName(group.name);
       setGroupType(group.type);
@@ -64,12 +68,15 @@ export function AccountGroupFormModal({
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
+      setNameError(true);
       setErrorMsg('Nama jenis aset wajib diisi.');
+      nameInputRef.current?.focus();
       return;
     }
 
     setIsSaving(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       if (group) {
         await editAccountGroup(group.id, {
@@ -111,6 +118,7 @@ export function AccountGroupFormModal({
             void (async () => {
               setIsSaving(true);
               setErrorMsg(null);
+    setNameError(false);
               try {
                 await removeAccountGroup(group.id);
                 onClose();
@@ -206,11 +214,18 @@ export function AccountGroupFormModal({
 
         <Text style={styles.label}>Nama Jenis Aset</Text>
         <TextInput
+          ref={nameInputRef}
           value={name}
-          onChangeText={setName}
+          onChangeText={(text) => {
+            setName(text);
+            if (nameError) {
+              setNameError(false);
+              setErrorMsg(null);
+            }
+          }}
           placeholder="Contoh: E-Wallet, Deposito, Emas, Cicilan"
           placeholderTextColor={theme.text.secondary}
-          style={styles.input}
+          style={[styles.input, nameError && styles.inputError]}
           autoFocus={!isEditing}
         />
 
@@ -219,9 +234,10 @@ export function AccountGroupFormModal({
             ? 'Kelompok Utang / Liabilitas otomatis bernilai negatif dalam perhitungan Aset Bersih.'
             : 'Kelompok Aset / Harta menambah total kekayaan pada ringkasan Aset Bersih.'}
         </Text>
+      </ScrollView>
 
-        {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-
+      <View style={styles.sheetFooter}>
+        <FormErrorBanner message={errorMsg} />
         <Pressable
           onPress={() => void handleSave()}
           disabled={isSaving}
@@ -239,7 +255,7 @@ export function AccountGroupFormModal({
             </Text>
           )}
         </Pressable>
-      </ScrollView>
+      </View>
     </BottomSheetModal>
   );
 }
@@ -325,8 +341,16 @@ const createStyles = (theme: ThemeColors) =>
       paddingVertical: spacing.md + 2,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: spacing.xl,
-      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    inputError: {
+      borderColor: theme.semantic.expense,
+      borderWidth: 1.5,
+    },
+    sheetFooter: {
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border.default,
     },
     saveButtonPressed: {
       backgroundColor: theme.brand.primaryDark,

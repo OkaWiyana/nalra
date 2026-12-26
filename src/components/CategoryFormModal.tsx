@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { BottomSheetModal } from './BottomSheetModal';
+import { FormErrorBanner } from './FormErrorBanner';
 import type { NalraDialogConfig } from '../store/useDialogStore';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { layout, radius, spacing, typography, type ThemeColors } from '../theme/tokens';
@@ -77,6 +78,9 @@ export function CategoryFormModal({
   const [isPickingIcon, setIsPickingIcon] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
   const [iconCategory, setIconCategory] = useState<IconCategoryId>('all');
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [nameError, setNameError] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [inlineDialog, setInlineDialog] = useState<NalraDialogConfig | null>(
@@ -106,6 +110,7 @@ export function CategoryFormModal({
     }
 
     setErrorMsg(null);
+    setNameError(false);
     setIsPickingIcon(false);
     setIconSearch('');
     setIconCategory('all');
@@ -132,6 +137,7 @@ export function CategoryFormModal({
     }
     setIsSubBusy(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       await editCategory(category.id, {
         name: name.trim() || category.name,
@@ -161,6 +167,7 @@ export function CategoryFormModal({
     }
     setIsSubBusy(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       await addCategory({
         name: trimmed,
@@ -185,6 +192,7 @@ export function CategoryFormModal({
     }
     setIsSubBusy(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       await editCategory(sub.id, {
         name: trimmed,
@@ -236,12 +244,16 @@ export function CategoryFormModal({
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
+      setNameError(true);
       setErrorMsg('Nama kategori wajib diisi.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      nameInputRef.current?.focus();
       return;
     }
 
     setIsSaving(true);
     setErrorMsg(null);
+    setNameError(false);
     try {
       if (category) {
         await editCategory(category.id, {
@@ -498,7 +510,9 @@ export function CategoryFormModal({
               </ScrollView>
             </View>
           ) : (
+            <>
             <ScrollView
+              ref={scrollViewRef}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -561,11 +575,18 @@ export function CategoryFormModal({
 
             <Text style={styles.label}>Nama Kategori</Text>
             <TextInput
+              ref={nameInputRef}
               value={name}
-              onChangeText={setName}
+              onChangeText={(text) => {
+                setName(text);
+                if (nameError) {
+                  setNameError(false);
+                  setErrorMsg(null);
+                }
+              }}
               placeholder="Contoh: Kopi, Langganan, Freelance"
               placeholderTextColor={theme.text.secondary}
-              style={styles.input}
+              style={[styles.input, nameError && styles.inputError]}
               autoFocus={!isEditing}
             />
 
@@ -721,26 +742,29 @@ export function CategoryFormModal({
               </View>
             ) : null}
 
-            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-
-            <Pressable
-              onPress={() => void handleSave()}
-              disabled={isSaving}
-              style={({ pressed }) => [
-                styles.saveButton,
-                pressed && styles.saveButtonPressed,
-                isSaving && styles.saveButtonDisabled,
-              ]}
-            >
-              {isSaving ? (
-                <ActivityIndicator color={theme.text.onPrimary} />
-              ) : (
-                <Text style={styles.saveButtonText}>
-                  {isEditing ? 'Simpan Perubahan' : 'Simpan Kategori'}
-                </Text>
-              )}
-            </Pressable>
             </ScrollView>
+
+            <View style={styles.sheetFooter}>
+              <FormErrorBanner message={errorMsg} />
+              <Pressable
+                onPress={() => void handleSave()}
+                disabled={isSaving}
+                style={({ pressed }) => [
+                  styles.saveButton,
+                  pressed && styles.saveButtonPressed,
+                  isSaving && styles.saveButtonDisabled,
+                ]}
+              >
+                {isSaving ? (
+                  <ActivityIndicator color={theme.text.onPrimary} />
+                ) : (
+                  <Text style={styles.saveButtonText}>
+                    {isEditing ? 'Simpan Perubahan' : 'Simpan Kategori'}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+            </>
           )}
     </BottomSheetModal>
   );
@@ -1048,8 +1072,7 @@ const createStyles = (theme: ThemeColors) =>
       paddingVertical: spacing.md + 2,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: spacing.xl,
-      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
     },
     saveButtonPressed: {
       backgroundColor: theme.brand.primaryDark,
@@ -1124,5 +1147,14 @@ const createStyles = (theme: ThemeColors) =>
     },
     subAddBtnDisabled: {
       opacity: 0.45,
+    },
+    inputError: {
+      borderColor: theme.semantic.expense,
+      borderWidth: 1.5,
+    },
+    sheetFooter: {
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border.default,
     },
   });
